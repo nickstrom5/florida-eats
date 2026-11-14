@@ -1,0 +1,63 @@
+{
+ "schema": 2,
+ "version": "2026-11-13.1",
+ "records_through": "2026-11-13",
+ "min_app_build": 1,
+ "files": {
+  "detail-central": {
+   "path": "detail-central-c01d193eed6e.json",
+   "sha256": "c01d193eed6eb1e6f8514d9ff0425e17deea4441272a327188f5275dd0c636a9",
+   "bytes": 3392365
+  },
+  "detail-keys": {
+   "path": "detail-keys-abd3ffb3db15.json",
+   "sha256": "abd3ffb3db15405c8ec9cdb5afd1e83f2d180e5c02e7eb1c3981f799adb85cfc",
+   "bytes": 190789
+  },
+  "detail-northeast": {
+   "path": "detail-northeast-8c9ebbf45f87.json",
+   "sha256": "8c9ebbf45f87dbb8c26ce221dc001cea921430aadeaba584054fecd455e8c647",
+   "bytes": 1647675
+  },
+  "detail-panhandle": {
+   "path": "detail-panhandle-75c17e40044b.json",
+   "sha256": "75c17e40044b794032f7189a3fddc778c284dc36de3ff4fbf8c26b82121e4d35",
+   "bytes": 1139252
+  },
+  "detail-south-florida": {
+   "path": "detail-south-florida-b55c3d64ea2c.json",
+   "sha256": "b55c3d64ea2c327fdcc27f704a009605cb56cd5af4c3be85f95c4b0c97576c95",
+   "bytes": 4737277
+  },
+  "detail-southwest": {
+   "path": "detail-southwest-448caa70aac3.json",
+   "sha256": "448caa70aac308a3b7a4532bb297b2c07525e10a021395a336c617368550fdf8",
+   "bytes": 1498100
+  },
+  "detail-space-treasure-coast": {
+   "path": "detail-space-treasure-coast-ad79f3e1e464.json",
+   "sha256": "ad79f3e1e464ad6365087b5de37ff7318cbe9473f9f6b3eaacfec5d7fe5c284d",
+   "bytes": 939030
+  },
+  "detail-tampa-bay": {
+   "path": "detail-tampa-bay-b439b7fc5b0b.json",
+   "sha256": "b439b7fc5b0b15d8788b136c704cf39dfeb88353cbf1fa628ede0f9be4778163",
+   "bytes": 2622318
+  },
+  "places": {
+   "path": "places-b6388bca2e0f.json",
+   "sha256": "b6388bca2e0fd5178a838155571bc59b1004dbafc090fba9ad1de6011d34e045",
+   "bytes": 11332710
+  },
+  "state": {
+   "path": "state-835c2c8f832e.json",
+   "sha256": "835c2c8f832e45778917d70b7901eb67b43b36ad5dfac36834848df53c172828",
+   "bytes": 16344
+  }
+ },
+ "counts": {
+  "places": 57900,
+  "restaurants": 52852,
+  "bytes": 27515860
+ }
+}
