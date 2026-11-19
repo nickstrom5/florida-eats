@@ -2,16 +2,13 @@
 <html lang="en" data-base="">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ZDWHIkhzcN62IkpA6KDjab7iPTYhG1eBRqIoXTfFB10=' 'sha256-YfPxYBJDc639ac4gHFGjFpJLVatKf6JcrBZeF/tuACM='; style-src 'sha256-907b+5wUU/pwuOl/mR3JZI2Nf3VLVPph3HPge+1HOdg='; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VLvJr8KdpWq64HIhghZg3qA7hj8xiEl6yhZjrQo/fOc='; style-src 'sha256-X+J4CioM5xNcDC4RUVJKeOZMiuJKorqxcG2821HA0KE='; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Florida Restaurant Search: Map, Cuban Spots &amp; Inspections</title>
 <meta name="description" content="Look up 52,852 Florida restaurants by name, town, street, zip or dish, put 251 hand-checked places on a map and open DBPR&#x27;s inspection records.">
 <link rel="canonical" href="https://florida.eatsranked.com/explore/">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <meta name="theme-color" content="#006d77">
-<!-- Smart App Banner: once the App Store Connect record exists, replace APP_ID with the numeric Apple ID and uncomment.
-<meta name="apple-itunes-app" content="app-id=APP_ID">
--->
 <meta property="og:title" content="Florida Restaurant Search: Map, Cuban Spots &amp; Inspections">
 <meta property="og:description" content="Look up 52,852 Florida restaurants by name, town, street, zip or dish, put 251 hand-checked places on a map and open DBPR&#x27;s inspection records.">
 <meta property="og:url" content="https://florida.eatsranked.com/explore/">
@@ -93,10 +90,6 @@
   .step { display: flex; gap: 14px; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: 18px; }
   .step .n { flex: 0 0 32px; height: 32px; border-radius: 50%; background: var(--orange); color: #0b3c49; font-weight: 800; display: grid; place-items: center; }
   .step p { margin: 4px 0 0; color: var(--ink2); }
-  .shots { display: flex; gap: 14px; overflow-x: auto; margin: 0 -20px; padding: 4px 20px 14px; scroll-snap-type: x proximity; list-style: none; }
-  .shots li { flex: 0 0 auto; width: 210px; scroll-snap-align: start; }
-  .shots img { display: block; width: 210px; height: auto; border-radius: 24px; border: 1px solid var(--rule); background: var(--surface2); }
-  .shots p { font-size: 14px; color: var(--muted); margin: 8px 2px 0; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .card { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: 18px; }
   .card h3 { font: 400 19px/1.1 var(--head-font); letter-spacing: .01em; }
@@ -318,7 +311,7 @@
   <section class="ex-hero">
     <p class="kicker">Florida Eats · on the web</p>
     <h1>Search Florida restaurants</h1>
-    <p class="sub">Pick a list, or type a name, a town, a street or a dish. Behind the search: 52,852 Florida restaurants, cafés, bars and bakeries; 251 hand-checked places on the Cuban, stone crab, grouper, Keys, oyster bar, fish camp and Latin lists; 217 MICHELIN and James Beard honorees; and DBPR's own inspection records. It's the data the iPhone and iPad app will ship with, and what you save stays in this browser.</p>
+    <p class="sub">Pick a list, or type a name, a town, a street or a dish. Behind the search: 52,852 Florida restaurants, cafés, bars and bakeries; 251 hand-checked places on the Cuban, stone crab, grouper, Keys, oyster bar, fish camp and Latin lists; 217 MICHELIN and James Beard honorees; and DBPR's own inspection records. What you save stays in this browser.</p>
   </section>
   <p id="ex-loading" hidden>Loading the restaurant list…</p>
   <noscript><p>The search needs JavaScript. The guides work without it: <a href="/florida-cuban-sandwiches-cafecito.html">Cuban sandwiches</a>, <a href="/florida-stone-crab.html">stone crabs</a>, <a href="/florida-oyster-bars.html">oyster bars</a>, <a href="/florida-restaurant-inspections.html">inspections explained</a>.</p></noscript>
@@ -355,7 +348,7 @@
   <aside id="ex-panel" class="ex-panel" hidden aria-labelledby="ex-pname"></aside>
   </main>
 <script>
-// Florida Eats web app: the iPhone app's guides, search, filters, map and place details, in the browser.
+// Florida Eats web app: the guides, search, filters, map and place details, in the browser.
 // Keep its guide rules in step with FloridaEats/Models/Guide.swift and its search with FloridaEats/Models/Search.swift.
 // Same data as the app, split by scripts/make-site.py into data/core.json (list, search and map columns), data/ids.json (each place's
 // stable id, fetched at the first tap, key, scroll or hover, so a visit that only looks doesn't download it; saved places and #p= links
@@ -745,10 +738,8 @@
     html += section("How we know it's here", kv("Listed as", TIER[p.t]) + (p.t === 2 ? kv("Official record", "Florida DBPR food service licenses") : "")
       + (p.dw ? kv("Operator", "Walt Disney World or Universal Orlando") : "")
       + (p.ch >= 2 ? kv("Locations in Florida", p.ch.toLocaleString()) : "") + `<p class="ex-fine">${esc(howWeKnow(p))}${p.dw ? " Some Disney and Universal restaurants are inside ticketed parks." : ""}</p>`);
-    const store_url = safeUrl(window.APP_STORE_URL);   // set in the page footer script once the App Store listing exists
-    html += store_url
-      ? `<p class="ex-app">Save it on your phone: <a href="${esc(store_url)}" rel="noopener">get the free iPhone app</a></p>`
-      : `<p class="ex-app">The iPhone app is coming soon. <a href="${BASE}/#download">Ask for early access</a></p>`;
+    // the app is Eats Ranked, which carries this guide; data-applive is set by scripts/make-site.py (APP_LIVE) once it's on the App Store
+    html += `<p class="ex-app">Also in <a href="https://eatsranked.com/#app" rel="noopener">Eats Ranked for iPhone and iPad</a>, ${$("#ex-app").dataset.applive ? "free on" : "coming soon to"} the App Store.</p>`;
     panel.innerHTML = html;
     panel.dataset.id = pid;
     panel.dataset.i = String(p.i);
@@ -1133,7 +1124,7 @@
 </script>
   <footer>
     <nav aria-label="Footer">
-      <a href="/">Florida Eats app</a>
+      <a href="/">Florida Eats home</a>
       <a href="/explore/">Search Florida restaurants</a>
       <a href="/florida-cuban-sandwiches-cafecito.html">Cuban sandwiches &amp; cafecito</a>
       <a href="/florida-stone-crab.html">Stone crabs</a>
@@ -1146,26 +1137,15 @@
       <a href="/florida-michelin-james-beard.html">MICHELIN &amp; James Beard</a>
       <a href="/florida-restaurant-inspections.html">Restaurant inspections</a>
       <a href="/cities/">Cities and towns</a>
+      <a href="https://eatsranked.com/#app" rel="noopener">Eats Ranked app</a>
       <a href="/privacy.html">Privacy policy</a>
       <a href="/terms.html">Terms of use</a>
       <a href="mailto:nick@eatsranked.com">Email us</a>
     </nav>
     <p>Place data: hand-checked research by Florida Eats (fall 2026); Florida Department of Business and Professional Regulation, Division of Hotels and Restaurants: food service licenses, inspections and emergency closure reports (public records, Chapter 119, Florida Statutes); Overture Maps Foundation places (CDLA Permissive 2.0) and addresses (open address sources under permissive licenses, docs.overturemaps.org/attribution); map outlines © OpenStreetMap contributors, Overture Maps Foundation (ODbL); U.S. Census Bureau Geocoder (public domain). Not affiliated with or endorsed by the State of Florida, DBPR, any restaurant or chain, Walt Disney World, Universal Orlando, the MICHELIN Guide or the James Beard Foundation. MICHELIN and the MICHELIN Guide are trademarks of Michelin; James Beard Foundation and James Beard Award are trademarks of the James Beard Foundation. Places open and close, so check before you go.</p>
-    <p>© 2026 Florida Eats. Part of <a href="https://eatsranked.com/" rel="noopener">Eats Ranked</a>, restaurant apps state by state.</p>
+    <p>© 2026 Florida Eats. Part of <a href="https://eatsranked.com/" rel="noopener">Eats Ranked</a>, free restaurant guides state by state.</p>
     <p>Created by <a href="https://work-with-nick.com/" rel="author">Nick Soderstrom</a>.</p>
   </footer>
 </div>
-<script>
-  // Once the App Store listing exists, paste its URL here (looks like https://apps.apple.com/app/id123456789).
-  // Every button switches from "Ask for early access" to "Download on the App Store" automatically (then use Apple's badge artwork,
-  // see store_button() in scripts/make-site.py). Also fill in the apple-itunes-app meta tag in <head> on every page, and put the
-  // MobileApplication "offers" back in the landing page's JSON-LD (re-run scripts/make-site.py after editing it there).
-  var APP_STORE_URL = "";
-  if (APP_STORE_URL) {
-    document.querySelectorAll(".store-btn").forEach(function (b) { b.href = APP_STORE_URL; b.rel = "noopener"; });
-    document.querySelectorAll(".store-label").forEach(function (l) { l.textContent = "Download on the App Store"; });
-    document.querySelectorAll(".store-note").forEach(function (n) { n.textContent = "Free for iPhone and iPad."; });
-  }
-</script>
 </body>
 </html>
