@@ -17,7 +17,7 @@ from shapely.geometry import shape, Point
 from shapely.prepared import prep
 from rapidfuzz import fuzz
 from common import (real_share, kind_conflict, town_words, norm_name, nice, name_sim, cuisine, FOOD_COST, MARGIN, MARGIN_CUISINE, SPEND, GENERIC, _stems, DATA, FL, ROOT,
-                    canon_city, town_key, CUISINE_RULES)
+                    canon_city, town_key, CUISINE_RULES, adult_venues)
 from brands import brand_of
 import link_blocklist
 import tracking_params
@@ -28,6 +28,7 @@ from addr import street_key, street_nums, street_compat
 
 APP = os.environ.get("FL_APP") == "1"
 SITE = os.environ.get("FL_SITE") or (os.path.join(ROOT, "data", "app") if APP else os.path.join(ROOT, "site"))
+AV = adult_venues()   # the checked adult-club list: stops here, before any work, if it is missing (used at the adult-club step)
 GOOD_SOURCES = {"meta", "AllThePlaces", "DAC"}
 BASE = {1: 600_000, 2: 1_000_000, 3: 2_200_000, 4: 3_500_000}   # typical yearly sales by price tier (same as Chicago)
 B_FIT = 0.764   # review-volume exponent fit on Chicago's published sales (chi-eats meta.model.b)
@@ -1154,8 +1155,7 @@ adult = o.name_out.str.contains(r"gentlem[ae]n'?s club|exotic dancer|strip club|
     | webs.str.contains(r"gentlemensclub|stripclub|cheetahclub|scoresclub|tootsies|kingofdiamonds|e11evenmiami|theedollhouse", case=False, regex=True)
 # most strip clubs hold an ordinary food service license under a plain trade name ("Sunset Eatery", "Italian beef", "Kemos Kitchen"),
 # so a name filter misses them: a checked list (license numbers, or name and address for unlicensed listings) and Overture's own
-# adult_entertainment_venue category, matched by name within 40 m
-AV = json.load(open(f"{DATA}/research/adult_venues.json"))["venues"] if os.path.exists(f"{DATA}/research/adult_venues.json") else []
+# adult_entertainment_venue category, matched by name within 40 m. AV (data/research/adult_venues.json) was loaded at the top.
 adult_lic = {v["lic"] for v in AV if v.get("lic")}
 adult |= o.lic_no.isin(adult_lic)
 for v in AV:

@@ -2,13 +2,26 @@
 
 Adapted from co-eats/pipeline/common.py (itself from wi-eats and chi-eats): Colorado-only words out, Florida ones in.
 """
-import os, re
+import os, re, sys, json
 from rapidfuzz import fuzz
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 DATA = os.path.join(ROOT, "data")
 RAW = os.path.join(DATA, "raw")
 FL = os.path.join(DATA, "fl")
+ADULT_LIST = os.path.join(DATA, "research", "adult_venues.json")   # private: data/ is git-ignored, and this list stays out of git
+
+
+def adult_venues():
+    """The checked adult-club list (license numbers, or name and address). Stops the build if the list is missing or empty:
+    without it every club under a plain trade name is published (QA 2026-12-16)."""
+    if not os.path.exists(ADULT_LIST):
+        sys.exit("STOP: data/research/adult_venues.json is missing, so no adult club would be hidden. It is private (data/ is "
+                 "git-ignored): restore it from a backup of this folder.")
+    venues = json.load(open(ADULT_LIST)).get("venues")
+    if not venues:
+        sys.exit("STOP: data/research/adult_venues.json lists no venues, so no adult club would be hidden.")
+    return venues
 
 STOP = {"THE", "INC", "LLC", "CO", "CORP", "RESTAURANT", "RESTAURANTS", "AND", "OF", "LTD", "CAFE", "#"}
 

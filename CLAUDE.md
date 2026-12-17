@@ -67,6 +67,8 @@ from Google Fonts. The eatsranked.com hub card keeps the hub's shared design (co
   a hotel's or company's license keeps the restaurant's own name.
 - Adult clubs: `data/research/adult_venues.json` (license numbers or name and address, each with its reason) plus Overture's
   `adult_entertainment_venue` category by name within 40 m; a unit test guards the license numbers. Most hold plain trade names.
+  The list stays private (`/data/` is git-ignored; never commit it). `florida.py` stops at its start if it is missing or empty
+  (`common.adult_venues`). Look a venue up before adding it; a name alone is not proof.
 - Research sources: `pipeline/check_sources.py` robots-checks every cited host (cache `data/research/source_hosts.json`); the
   pipeline never uses a blocked-host source, and a guide entry with no source we may use waits (Punta Cana, 2026-10-09).
 - Places the research finds closed go in `data/research/app/closed_*.json` with a source; they're matched by name, never by address alone
