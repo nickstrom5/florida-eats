@@ -1198,6 +1198,11 @@ for i_ in o.index[o.biz.notna() & o.src.ne("official") & ~o.hc]:
 print("names replaced by DBPR's current business at export:", len(_late), _late[:10])
 smoke = o.name_out.str.contains(r"\bvape\b|smoke shop|\btobacco\b|cigar lounge|\bcbd\b|dispensary|head shop|cannabis|marijuana|\bkava\b|kratom", case=False, regex=True)
 o.loc[smoke, "venue"] = True
+# kitchens that are not open to the public, checked by hand (a nonprofit's, QA 2026-12-21): data/research/not_public.json, by license
+NOT_PUBLIC = json.load(open(f"{DATA}/research/not_public.json"))["places"] if os.path.exists(f"{DATA}/research/not_public.json") else []
+not_public = o.lic_no.isin({p["lic"] for p in NOT_PUBLIC})
+o.loc[not_public, "venue"] = True
+print("not open to the public (data/research/not_public.json):", int(not_public.sum()), o.name_out[not_public].tolist())
 fixes = json.load(open(f"{DATA}/research/name_fixes.json")) if os.path.exists(f"{DATA}/research/name_fixes.json") else []
 for fx in fixes:
     hit = (o.name_out.str.upper() == fx["name"].upper()) & (o.city == fx["town"]) & o.street.fillna("").str.startswith(fx["street_number"] + " ")

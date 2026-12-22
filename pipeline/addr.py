@@ -2,7 +2,7 @@
 Overture address point ("10775 NW 27TH AVE") land on the same key.
 
 street_key("10775 NW 27TH AVE STE 4") -> ("10775", "NW 27 AVE")   (number, street with directions and type)
-core_key(...)                          -> ("10775", "27")          (fallback: no directions, no type)
+core_key(...)                          -> ("10775", "27")          (fallback: no directions, no type, no "JR")
 Miami-Dade's grid repeats a number on NW/SW and ST/AVE/CT/TER streets, so the full key always comes first and the core key is only used
 when it is unique within the zip.
 """
@@ -87,7 +87,9 @@ def core_key(a):
     num, st = street_key(a)
     if not st:
         return None, None
-    w = [x for x in st.split() if x not in DIRS and x not in TYPES]
+    # "JR" is left out too: DBPR writes "100 SE MARTIN LUTHER KING BLVD" where the address point has "...KING JR BLVD" (CoLab Kitchen,
+    # Stuart, QA 2026-12-21). SR stays: it is a state road.
+    w = [x for x in st.split() if x not in DIRS and x not in TYPES and x != "JR"]
     return num, " ".join(w) or None
 
 
@@ -127,6 +129,7 @@ def street_compat(a, b):
 if __name__ == "__main__":
     for t in ["10775 NW 27 AVE STE 4", "10775 Northwest 27th Avenue", "5003 US HWY 301 N", "5003 U.S. 301 North", "1000 UNIVERSAL STUDIOS PLZ",
               "1000 Universal Studios Plaza", "2101 N EPCOT RESORT BLVD", "3304 NW FEDERAL HWY", "11380 BEACH BLVD  STE 12", "1 STATE ROAD A1A",
-              "250 N Highway A1A", "8190 PARADISE BAY AVE", "157-159 W MAIN ST", "2700 SR-70 E", "2700 State Road 70 East", "3280 CORAL WAY"]:
+              "250 N Highway A1A", "8190 PARADISE BAY AVE", "157-159 W MAIN ST", "2700 SR-70 E", "2700 State Road 70 East", "3280 CORAL WAY",
+              "100 SE MARTIN LUTHER KING BLVD", "100 SE Martin Luther King Jr Blvd"]:
         print(f"{t!r:42} {street_key(t)} {core_key(t)}")
     print(street_compat("NW 27 AVE", "27 AVE"), street_compat("NW 27 AVE", "SW 27 AVE"), street_compat("NW 27 AVE", "NW 27 ST"))
