@@ -1,11 +1,11 @@
 {
  "generated": "2026-12-22",
  "domain": "https://florida.eatsranked.com",
- "restaurants": 53342,
+ "restaurants": 53126,
  "places_incl_hidden": 58562,
  "towns": 596,
  "counties": 67,
- "dbpr_licensed": 49573,
+ "dbpr_licensed": 49357,
  "hand_checked_on_a_guide": 251,
  "guide_cuban": 55,
  "guide_stonecrab": 27,
@@ -25,21 +25,21 @@
  "michelin_green_star": 5,
  "james_beard": 39,
  "americas_classics": 2,
- "dbpr_results": 49272,
+ "dbpr_results": 49056,
  "dbpr_latest_group": {
-  "Met Inspection Standards": 44710,
-  "Follow-Up Inspection Required": 4544,
+  "Met Inspection Standards": 44499,
+  "Follow-Up Inspection Required": 4539,
   "Facility Temporarily Closed": 14,
   "not grouped by DBPR": 4
  },
  "dbpr_latest_disposition": {
-  "Inspection Completed - No Further Action": 37015,
-  "Call Back - Complied": 7509,
-  "Administrative complaint recommended": 1916,
-  "Warning Issued": 1294,
-  "Call Back - Admin. complaint recommended": 998,
-  "Call Back - Extension given, pending": 303,
-  "Emergency Order Callback Complied": 186,
+  "Inspection Completed - No Further Action": 36814,
+  "Call Back - Complied": 7500,
+  "Administrative complaint recommended": 1914,
+  "Warning Issued": 1290,
+  "Call Back - Admin. complaint recommended": 997,
+  "Call Back - Extension given, pending": 305,
+  "Emergency Order Callback Complied": 185,
   "Emergency Order Callback Time Extension": 33,
   "Administrative determination recommended": 6,
   "Emergency order recommended": 5,
@@ -50,14 +50,14 @@
  "inspections_through": "2026-12-14",
  "dbpr_fetched": "2026-12-21",
  "inspections_since": "2023-07-05",
- "emergency_closure_places": 772,
+ "emergency_closure_places": 773,
  "closure_reports": [
   "2025-12-29",
   "2026-10-02"
  ],
  "city_pages": {
   "Miami": {
-   "restaurants": 3606,
+   "restaurants": 3566,
    "listed": 68,
    "cuban": 15,
    "stonecrab": 3,
@@ -68,14 +68,14 @@
    "latin": 9,
    "hon": 43,
    "oldest": 0,
-   "dbpr_results": 3393,
+   "dbpr_results": 3353,
    "dbpr_by_group": {
-    "Met Inspection Standards": 3121,
+    "Met Inspection Standards": 3081,
     "Follow-Up Inspection Required": 272
    }
   },
   "Miami Beach": {
-   "restaurants": 723,
+   "restaurants": 713,
    "listed": 16,
    "cuban": 3,
    "stonecrab": 1,
@@ -86,15 +86,15 @@
    "latin": 2,
    "hon": 11,
    "oldest": 1,
-   "dbpr_results": 645,
+   "dbpr_results": 635,
    "dbpr_by_group": {
-    "Met Inspection Standards": 587,
-    "Follow-Up Inspection Required": 55,
+    "Met Inspection Standards": 578,
+    "Follow-Up Inspection Required": 54,
     "not grouped": 3
    }
   },
   "Tampa": {
-   "restaurants": 2264,
+   "restaurants": 2248,
    "listed": 40,
    "cuban": 9,
    "stonecrab": 0,
@@ -105,14 +105,14 @@
    "latin": 3,
    "hon": 28,
    "oldest": 2,
-   "dbpr_results": 2053,
+   "dbpr_results": 2037,
    "dbpr_by_group": {
-    "Met Inspection Standards": 1898,
-    "Follow-Up Inspection Required": 155
+    "Met Inspection Standards": 1880,
+    "Follow-Up Inspection Required": 157
    }
   },
   "Orlando": {
-   "restaurants": 3581,
+   "restaurants": 3533,
    "listed": 55,
    "cuban": 2,
    "stonecrab": 0,
@@ -123,10 +123,10 @@
    "latin": 2,
    "hon": 50,
    "oldest": 1,
-   "dbpr_results": 3303,
+   "dbpr_results": 3255,
    "dbpr_by_group": {
-    "Met Inspection Standards": 3159,
-    "Follow-Up Inspection Required": 144
+    "Met Inspection Standards": 3112,
+    "Follow-Up Inspection Required": 143
    }
   },
   "Jacksonville": {
@@ -149,7 +149,7 @@
    }
   },
   "St. Petersburg": {
-   "restaurants": 825,
+   "restaurants": 818,
    "listed": 11,
    "cuban": 1,
    "stonecrab": 2,
@@ -160,14 +160,14 @@
    "latin": 0,
    "hon": 6,
    "oldest": 0,
-   "dbpr_results": 711,
+   "dbpr_results": 704,
    "dbpr_by_group": {
-    "Met Inspection Standards": 643,
-    "Follow-Up Inspection Required": 68
+    "Met Inspection Standards": 637,
+    "Follow-Up Inspection Required": 67
    }
   },
   "Fort Lauderdale": {
-   "restaurants": 1053,
+   "restaurants": 1043,
    "listed": 8,
    "cuban": 0,
    "stonecrab": 0,
@@ -178,14 +178,14 @@
    "latin": 0,
    "hon": 6,
    "oldest": 1,
-   "dbpr_results": 959,
+   "dbpr_results": 949,
    "dbpr_by_group": {
-    "Met Inspection Standards": 860,
-    "Follow-Up Inspection Required": 99
+    "Met Inspection Standards": 849,
+    "Follow-Up Inspection Required": 100
    }
   },
   "Key West": {
-   "restaurants": 384,
+   "restaurants": 381,
    "listed": 14,
    "cuban": 3,
    "stonecrab": 0,
@@ -196,14 +196,14 @@
    "latin": 0,
    "hon": 2,
    "oldest": 1,
-   "dbpr_results": 312,
+   "dbpr_results": 309,
    "dbpr_by_group": {
-    "Met Inspection Standards": 296,
+    "Met Inspection Standards": 293,
     "Follow-Up Inspection Required": 16
    }
   },
   "Sarasota": {
-   "restaurants": 861,
+   "restaurants": 863,
    "listed": 8,
    "cuban": 1,
    "stonecrab": 0,
@@ -214,14 +214,14 @@
    "latin": 0,
    "hon": 3,
    "oldest": 1,
-   "dbpr_results": 765,
+   "dbpr_results": 767,
    "dbpr_by_group": {
-    "Met Inspection Standards": 707,
+    "Met Inspection Standards": 709,
     "Follow-Up Inspection Required": 58
    }
   },
   "Naples": {
-   "restaurants": 908,
+   "restaurants": 897,
    "listed": 6,
    "cuban": 1,
    "stonecrab": 2,
@@ -232,14 +232,14 @@
    "latin": 0,
    "hon": 2,
    "oldest": 0,
-   "dbpr_results": 856,
+   "dbpr_results": 845,
    "dbpr_by_group": {
-    "Met Inspection Standards": 805,
+    "Met Inspection Standards": 794,
     "Follow-Up Inspection Required": 51
    }
   },
   "Pensacola": {
-   "restaurants": 711,
+   "restaurants": 710,
    "listed": 5,
    "cuban": 0,
    "stonecrab": 0,
@@ -250,14 +250,14 @@
    "latin": 0,
    "hon": 1,
    "oldest": 0,
-   "dbpr_results": 644,
+   "dbpr_results": 643,
    "dbpr_by_group": {
-    "Met Inspection Standards": 610,
+    "Met Inspection Standards": 609,
     "Follow-Up Inspection Required": 34
    }
   },
   "St. Augustine": {
-   "restaurants": 559,
+   "restaurants": 560,
    "listed": 12,
    "cuban": 3,
    "stonecrab": 0,
@@ -268,14 +268,14 @@
    "latin": 1,
    "hon": 4,
    "oldest": 0,
-   "dbpr_results": 515,
+   "dbpr_results": 516,
    "dbpr_by_group": {
-    "Met Inspection Standards": 440,
+    "Met Inspection Standards": 441,
     "Follow-Up Inspection Required": 75
    }
   },
   "West Palm Beach": {
-   "restaurants": 671,
+   "restaurants": 665,
    "listed": 7,
    "cuban": 1,
    "stonecrab": 0,
@@ -286,10 +286,10 @@
    "latin": 0,
    "hon": 6,
    "oldest": 0,
-   "dbpr_results": 632,
+   "dbpr_results": 626,
    "dbpr_by_group": {
-    "Met Inspection Standards": 541,
-    "Follow-Up Inspection Required": 91
+    "Met Inspection Standards": 536,
+    "Follow-Up Inspection Required": 90
    }
   },
   "Apalachicola": {
@@ -311,7 +311,7 @@
    }
   },
   "Kissimmee": {
-   "restaurants": 770,
+   "restaurants": 765,
    "listed": 7,
    "cuban": 0,
    "stonecrab": 0,
@@ -322,14 +322,14 @@
    "latin": 7,
    "hon": 0,
    "oldest": 0,
-   "dbpr_results": 729,
+   "dbpr_results": 724,
    "dbpr_by_group": {
-    "Met Inspection Standards": 702,
+    "Met Inspection Standards": 697,
     "Follow-Up Inspection Required": 27
    }
   },
   "Coral Gables": {
-   "restaurants": 259,
+   "restaurants": 256,
    "listed": 8,
    "cuban": 2,
    "stonecrab": 0,
@@ -340,14 +340,14 @@
    "latin": 0,
    "hon": 7,
    "oldest": 0,
-   "dbpr_results": 242,
+   "dbpr_results": 239,
    "dbpr_by_group": {
-    "Met Inspection Standards": 233,
+    "Met Inspection Standards": 230,
     "Follow-Up Inspection Required": 9
    }
   },
   "Key Largo": {
-   "restaurants": 85,
+   "restaurants": 86,
    "listed": 7,
    "cuban": 0,
    "stonecrab": 2,
@@ -358,9 +358,9 @@
    "latin": 0,
    "hon": 0,
    "oldest": 0,
-   "dbpr_results": 81,
+   "dbpr_results": 82,
    "dbpr_by_group": {
-    "Met Inspection Standards": 75,
+    "Met Inspection Standards": 76,
     "Follow-Up Inspection Required": 6
    }
   },
@@ -383,7 +383,7 @@
    }
   },
   "Destin": {
-   "restaurants": 214,
+   "restaurants": 215,
    "listed": 6,
    "cuban": 0,
    "stonecrab": 0,
@@ -394,9 +394,9 @@
    "latin": 0,
    "hon": 1,
    "oldest": 0,
-   "dbpr_results": 191,
+   "dbpr_results": 192,
    "dbpr_by_group": {
-    "Met Inspection Standards": 182,
+    "Met Inspection Standards": 183,
     "Follow-Up Inspection Required": 9
    }
   }
@@ -412,136 +412,136 @@
  "noindex_pages": [],
  "web_app_data_bytes": {
   "data/core.json": {
-   "raw": 4799044,
-   "gzip": 980847
+   "raw": 4778837,
+   "gzip": 977550
   },
   "data/detail-alachua.json": {
-   "raw": 198901,
-   "gzip": 36535
+   "raw": 199253,
+   "gzip": 36616
   },
   "data/detail-baker.json": {
    "raw": 10863,
-   "gzip": 2435
+   "gzip": 2437
   },
   "data/detail-bay.json": {
-   "raw": 196779,
-   "gzip": 35217
+   "raw": 196900,
+   "gzip": 35210
   },
   "data/detail-bradford.json": {
    "raw": 13362,
-   "gzip": 3022
+   "gzip": 3019
   },
   "data/detail-brevard.json": {
-   "raw": 463631,
-   "gzip": 83383
+   "raw": 464337,
+   "gzip": 83520
   },
   "data/detail-broward.json": {
-   "raw": 1488038,
-   "gzip": 268933
+   "raw": 1484441,
+   "gzip": 268580
   },
   "data/detail-calhoun.json": {
    "raw": 5067,
    "gzip": 1226
   },
   "data/detail-charlotte.json": {
-   "raw": 138154,
-   "gzip": 24177
+   "raw": 136928,
+   "gzip": 24045
   },
   "data/detail-citrus.json": {
-   "raw": 93154,
-   "gzip": 16871
+   "raw": 93551,
+   "gzip": 16943
   },
   "data/detail-clay.json": {
-   "raw": 114145,
-   "gzip": 21959
+   "raw": 114857,
+   "gzip": 22086
   },
   "data/detail-collier.json": {
-   "raw": 337867,
-   "gzip": 60259
+   "raw": 334454,
+   "gzip": 59801
   },
   "data/detail-columbia.json": {
    "raw": 42012,
-   "gzip": 8117
+   "gzip": 8113
   },
   "data/detail-desoto.json": {
    "raw": 15201,
-   "gzip": 3221
+   "gzip": 3215
   },
   "data/detail-dixie.json": {
    "raw": 6525,
-   "gzip": 1592
+   "gzip": 1593
   },
   "data/detail-duval.json": {
-   "raw": 776632,
+   "raw": 776583,
    "gzip": 144056
   },
   "data/detail-escambia.json": {
-   "raw": 227422,
-   "gzip": 36671
+   "raw": 227109,
+   "gzip": 36677
   },
   "data/detail-flagler.json": {
    "raw": 77928,
-   "gzip": 14676
+   "gzip": 14671
   },
   "data/detail-franklin.json": {
    "raw": 15392,
-   "gzip": 3814
+   "gzip": 3811
   },
   "data/detail-gadsden.json": {
    "raw": 16316,
-   "gzip": 2985
+   "gzip": 2987
   },
   "data/detail-gilchrist.json": {
    "raw": 5626,
-   "gzip": 1481
+   "gzip": 1482
   },
   "data/detail-glades.json": {
    "raw": 2943,
-   "gzip": 735
+   "gzip": 734
   },
   "data/detail-gulf.json": {
-   "raw": 14696,
-   "gzip": 3030
+   "raw": 15089,
+   "gzip": 3098
   },
   "data/detail-hamilton.json": {
    "raw": 2633,
-   "gzip": 737
+   "gzip": 738
   },
   "data/detail-hardee.json": {
    "raw": 11904,
-   "gzip": 2586
+   "gzip": 2587
   },
   "data/detail-hendry.json": {
    "raw": 21287,
-   "gzip": 4057
+   "gzip": 4058
   },
   "data/detail-hernando.json": {
    "raw": 113458,
-   "gzip": 19990
+   "gzip": 19983
   },
   "data/detail-highlands.json": {
    "raw": 63341,
-   "gzip": 11668
+   "gzip": 11677
   },
   "data/detail-hillsborough.json": {
-   "raw": 995173,
-   "gzip": 180710
+   "raw": 991377,
+   "gzip": 180336
   },
   "data/detail-holmes.json": {
    "raw": 5835,
-   "gzip": 1237
+   "gzip": 1236
   },
   "data/detail-indian-river.json": {
-   "raw": 118294,
-   "gzip": 21972
+   "raw": 117237,
+   "gzip": 21807
   },
   "data/detail-jackson.json": {
    "raw": 24371,
-   "gzip": 4496
+   "gzip": 4490
   },
   "data/detail-jefferson.json": {
    "raw": 5662,
-   "gzip": 1341
+   "gzip": 1339
   },
   "data/detail-lafayette.json": {
    "raw": 1778,
@@ -549,115 +549,115 @@
   },
   "data/detail-lake.json": {
    "raw": 241521,
-   "gzip": 44989
+   "gzip": 45012
   },
   "data/detail-lee.json": {
-   "raw": 578743,
-   "gzip": 101768
+   "raw": 579017,
+   "gzip": 101780
   },
   "data/detail-leon.json": {
-   "raw": 210465,
-   "gzip": 36951
+   "raw": 210930,
+   "gzip": 37031
   },
   "data/detail-levy.json": {
-   "raw": 24883,
-   "gzip": 5099
+   "raw": 25237,
+   "gzip": 5160
   },
   "data/detail-liberty.json": {
    "raw": 479,
-   "gzip": 223
+   "gzip": 226
   },
   "data/detail-madison.json": {
-   "raw": 5564,
-   "gzip": 1198
+   "raw": 5870,
+   "gzip": 1245
   },
   "data/detail-manatee.json": {
-   "raw": 285743,
-   "gzip": 51443
+   "raw": 286508,
+   "gzip": 51575
   },
   "data/detail-marion.json": {
-   "raw": 204145,
-   "gzip": 38414
+   "raw": 203833,
+   "gzip": 38381
   },
   "data/detail-martin.json": {
-   "raw": 142647,
-   "gzip": 25850
+   "raw": 142685,
+   "gzip": 25848
   },
   "data/detail-miami-dade.json": {
-   "raw": 2103149,
-   "gzip": 379826
+   "raw": 2082998,
+   "gzip": 377221
   },
   "data/detail-monroe.json": {
-   "raw": 196794,
-   "gzip": 36893
+   "raw": 195754,
+   "gzip": 36824
   },
   "data/detail-nassau.json": {
-   "raw": 74144,
-   "gzip": 14481
+   "raw": 73288,
+   "gzip": 14375
   },
   "data/detail-okaloosa.json": {
-   "raw": 199967,
-   "gzip": 31944
+   "raw": 200611,
+   "gzip": 32065
   },
   "data/detail-okeechobee.json": {
    "raw": 26326,
-   "gzip": 5205
+   "gzip": 5201
   },
   "data/detail-orange.json": {
-   "raw": 1399047,
-   "gzip": 244786
+   "raw": 1381951,
+   "gzip": 242813
   },
   "data/detail-osceola.json": {
-   "raw": 291820,
-   "gzip": 51767
+   "raw": 289942,
+   "gzip": 51541
   },
   "data/detail-palm-beach.json": {
-   "raw": 1116576,
-   "gzip": 201804
+   "raw": 1110862,
+   "gzip": 201151
   },
   "data/detail-pasco.json": {
-   "raw": 326507,
-   "gzip": 57938
+   "raw": 326170,
+   "gzip": 57902
   },
   "data/detail-pinellas.json": {
-   "raw": 848635,
-   "gzip": 158693
+   "raw": 845383,
+   "gzip": 158284
   },
   "data/detail-polk.json": {
-   "raw": 383473,
-   "gzip": 63833
+   "raw": 385147,
+   "gzip": 64116
   },
   "data/detail-putnam.json": {
    "raw": 36415,
-   "gzip": 7248
+   "gzip": 7245
   },
   "data/detail-santa-rosa.json": {
-   "raw": 85669,
-   "gzip": 14063
+   "raw": 86065,
+   "gzip": 14113
   },
   "data/detail-sarasota.json": {
-   "raw": 371373,
-   "gzip": 67380
+   "raw": 371870,
+   "gzip": 67489
   },
   "data/detail-seminole.json": {
-   "raw": 324716,
-   "gzip": 59734
+   "raw": 324164,
+   "gzip": 59669
   },
   "data/detail-st-johns.json": {
-   "raw": 260481,
-   "gzip": 49074
+   "raw": 260517,
+   "gzip": 49087
   },
   "data/detail-st-lucie.json": {
    "raw": 192196,
-   "gzip": 34631
+   "gzip": 34615
   },
   "data/detail-sumter.json": {
    "raw": 72417,
-   "gzip": 13470
+   "gzip": 13477
   },
   "data/detail-suwannee.json": {
    "raw": 20954,
-   "gzip": 4258
+   "gzip": 4256
   },
   "data/detail-taylor.json": {
    "raw": 8946,
@@ -668,28 +668,28 @@
    "gzip": 807
   },
   "data/detail-volusia.json": {
-   "raw": 443720,
-   "gzip": 83938
+   "raw": 444261,
+   "gzip": 84051
   },
   "data/detail-wakulla.json": {
    "raw": 17465,
-   "gzip": 4167
+   "gzip": 4168
   },
   "data/detail-walton.json": {
-   "raw": 124471,
-   "gzip": 20521
+   "raw": 124236,
+   "gzip": 20497
   },
   "data/detail-washington.json": {
    "raw": 12255,
-   "gzip": 2308
+   "gzip": 2312
   },
   "data/fl_shapes.json": {
    "raw": 293505,
    "gzip": 67943
   },
   "data/ids.json": {
-   "raw": 693474,
-   "gzip": 401480
+   "raw": 690666,
+   "gzip": 399853
   }
  }
 }

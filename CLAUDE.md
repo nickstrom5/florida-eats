@@ -75,9 +75,15 @@ from Google Fonts. The eatsranked.com hub card keeps the hub's shared design (co
   `adult_entertainment_venue` category by name within 40 m; a unit test guards the license numbers. Most hold plain trade names.
   The list stays private (`/data/` is git-ignored; never commit it). `florida.py` stops at its start if it is missing or empty
   (`common.adult_venues`). Look a venue up before adding it; a name alone is not proof.
-- Kitchens that aren't open to the public (a nonprofit's, QA 2026-12-21) are hidden with the non-restaurants by license number
-  from `data/research/not_public.json`, private like the club list. When a rebuild gives more licenses their own names, look for back
-  rooms among the newly shown places (banquet, prep and employee kitchens) and add them.
+- Words in a name decide whether a place is a restaurant (`STORE`, `HARD`, `SOFT`, `LICENSE_ONLY_NONREST` in `florida.py`), and the
+  license's own name counts more than what a map listing adds to it (2026-12-22): "& Catering", "at the Country Club" or "Liquor Store"
+  hides nothing when only the listing says it. A license named for a room behind the scenes (`BEHIND`: employee cafeterias, ballrooms,
+  banquet, prep and production kitchens, suite pantries, main kitchens, concierge lounges) is hidden unless it names a public outlet too or
+  a map lists it. `norm_name` drops RESTAURANT and CAFE, so look for those two in the name as written.
+- Single places that aren't open to the public (company canteens, a hotel's club lounge, a chain's commissary, a nonprofit's kitchen) are
+  hidden by license number from `data/research/not_public.json`, private like the club list. So is a license whose place a map listing
+  already shows (Marina Cafe, Boynton Beach). Look a place up first: a church's cafe called "Canteen @ ..." and a ballroom with public
+  dances stay. When a rebuild shows more licenses, read them for back rooms and for places listed twice.
 - Research sources: `pipeline/check_sources.py` robots-checks every cited host (cache `data/research/source_hosts.json`); the
   pipeline never uses a blocked-host source, and a guide entry with no source we may use waits (Punta Cana, 2026-10-09).
 - Places the research finds closed go in `data/research/app/closed_*.json` with a source; they're matched by name, never by address alone

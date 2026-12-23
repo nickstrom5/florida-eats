@@ -1,6 +1,6 @@
 {
  "schema": 2,
- "version": "2026-12-22.2",
+ "version": "2026-12-22.3",
  "records_through": "2026-12-22",
  "min_app_build": 1,
  "files": {
@@ -15,9 +15,9 @@
    "bytes": 199667
   },
   "detail-northeast": {
-   "path": "detail-northeast-ebb7b3eec9c2.json",
-   "sha256": "ebb7b3eec9c2c79c6888f06fba55a4b8ce89057261fa910535ae548105c42f13",
-   "bytes": 1795867
+   "path": "detail-northeast-b38711fa720f.json",
+   "sha256": "b38711fa720f50a61f1a0514012896aa86a326d0a9d4ee21b5e85a90cfe73404",
+   "bytes": 1795798
   },
   "detail-panhandle": {
    "path": "detail-panhandle-8d68bda915f7.json",
@@ -25,9 +25,9 @@
    "bytes": 1228784
   },
   "detail-south-florida": {
-   "path": "detail-south-florida-1fb0afe66d9f.json",
-   "sha256": "1fb0afe66d9ff70e4c1b5cf908bdd6e0f6d20108b5e7f1740c37b0bcfd9d83f3",
-   "bytes": 5070107
+   "path": "detail-south-florida-1720af72ac33.json",
+   "sha256": "1720af72ac33171c332cea06c1489223460e357cc2dffced421311a2728f42ee",
+   "bytes": 5069833
   },
   "detail-southwest": {
    "path": "detail-southwest-712975ba1380.json",
@@ -35,9 +35,9 @@
    "bytes": 1610235
   },
   "detail-space-treasure-coast": {
-   "path": "detail-space-treasure-coast-d0c0c4a85d36.json",
-   "sha256": "d0c0c4a85d36f1368702b5d6396dec85f87f97e0ec9faa60f5ccc430db9526e0",
-   "bytes": 1006652
+   "path": "detail-space-treasure-coast-c5e1bd9773cc.json",
+   "sha256": "c5e1bd9773cce4c709d88f998ce58d3b744259c0ffa0480b0a7e62c7d8bab8ba",
+   "bytes": 1006583
   },
   "detail-tampa-bay": {
    "path": "detail-tampa-bay-fcd64f54fbba.json",
@@ -45,34 +45,34 @@
    "bytes": 2819625
   },
   "places": {
-   "path": "places-43978317f1fa.json",
-   "sha256": "43978317f1fa5d07b397a58c12b7f2723610881526479d0567f0b2e008ea9fbc",
-   "bytes": 11458593
+   "path": "places-15895e499c86.json",
+   "sha256": "15895e499c861237356fae715df070e43477ade546c11060a0ff889912b46de0",
+   "bytes": 11459735
   },
   "state": {
-   "path": "state-02deb2264313.json",
-   "sha256": "02deb22643138cba83e86f0fd8c195cdca930ad0e6b0af9371a14a2bf4f42b9f",
+   "path": "state-3e73fb475b46.json",
+   "sha256": "3e73fb475b46faacaf173871b04f4bd3ec8d32d6ab3e47af94c71bd93a3a2de1",
    "bytes": 16989
   }
  },
  "counts": {
   "places": 58562,
-  "restaurants": 53342,
-  "bytes": 28864660
+  "restaurants": 53126,
+  "bytes": 28865390
  },
  "previous": {
-  "version": "2026-12-22.1",
+  "version": "2026-12-22.2",
   "files": {
-   "detail-central": "detail-central-d1707daeec32.json",
-   "detail-keys": "detail-keys-60c8774ab28e.json",
-   "detail-northeast": "detail-northeast-62de8790fa74.json",
-   "detail-panhandle": "detail-panhandle-e6e367993beb.json",
-   "detail-south-florida": "detail-south-florida-5f29b145cb50.json",
-   "detail-southwest": "detail-southwest-8ea0251fe33a.json",
-   "detail-space-treasure-coast": "detail-space-treasure-coast-c23f421349b0.json",
-   "detail-tampa-bay": "detail-tampa-bay-fd4c60924323.json",
-   "places": "places-3ebe5e17e496.json",
-   "state": "state-db069ac8928d.json"
+   "detail-central": "detail-central-a6b419f5d857.json",
+   "detail-keys": "detail-keys-0435b51745f0.json",
+   "detail-northeast": "detail-northeast-ebb7b3eec9c2.json",
+   "detail-panhandle": "detail-panhandle-8d68bda915f7.json",
+   "detail-south-florida": "detail-south-florida-1fb0afe66d9f.json",
+   "detail-southwest": "detail-southwest-712975ba1380.json",
+   "detail-space-treasure-coast": "detail-space-treasure-coast-d0c0c4a85d36.json",
+   "detail-tampa-bay": "detail-tampa-bay-fcd64f54fbba.json",
+   "places": "places-43978317f1fa.json",
+   "state": "state-02deb2264313.json"
   }
  }
 }

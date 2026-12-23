@@ -1073,7 +1073,7 @@ STORE = re.compile(r"^(?:PUBLIX(?: SUPER MARKETS?)?(?: DELI)?|WINN DIXIE|SEDANOS
                    r"^(?:THE )?BURGER DEN$|BANDA BURRITO|^(?:THE )?MELTDOWN$|TENDERFIX|PARDON MY CHEESESTEAK|NEIGHBORHOOD WINGS|"
                    r"VIRTUAL KITCHEN|LIQUORS? (?:STORE|MART|DEPOT|OUTLET|BARN|WAREHOUSE)|LIQUORS?$|TOTAL WINE|ABC FINE WINE|WINE AND SPIRITS|"
                    r"AND SPIRITS$|GENTLEM[AE]NS CLUB|SHOWGIRLS|CABARET|STRIP CLUB|SCORES|TOOTSIES|TRAMPOLINE|INDOOR PLAYGROUND|DISPENSARY|"
-                   r"CANNABIS|MARIJUANA|TRULIEVE|MEAT MARKET|MEATS$|BUTCHER|JERKY|VENDING|COMMISSARY|FOOD PANTRY|FOOD BANK|"
+                   r"CANNABIS|MARIJUANA|TRULIEVE|MEAT MARKET|(?<!CHICKEN )MEATS$|BUTCHER|JERKY|VENDING|COMMISSARY|FOOD PANTRY|FOOD BANK|"
                    r"WINE (?:MERCHANTS?|SHOP|STORE|DEPOT|OUTLET)|HOOKAH SUPPLY|SMOKE SHOP|VAPE)\b")
 REALFOOD = re.compile(r"\b(?:RESTAURANT|GRILL|BAR|PUB|TAVERN|PIZZA|CAFE|KITCHEN|STEAK|BISTRO|DINER|BREWING|BREWERY|TAP|SALOON|"
                       r"TAPROOM|LOUNGE|INN|EATERY|BURGERS?|BBQ|TACOS?|DRIVE IN|DELI|COFFEE|ICE CREAM|CREAMERY|BAKERY|DONUTS?|"
@@ -1097,10 +1097,30 @@ SOFT = re.compile(r"\b(?:STADIUM|ARENA|AMPHITHEATER|AMPHITHEATRE|FESTIVAL|CONCES
                   r"KIOSK|CART|GYM|FITNESS|YMCA|YWCA|BOYS AND GIRLS CLUB|DAYCARE|DAY CARE|CHILD CARE|CHILDCARE|LEARNING CENTER|MILITARY|"
                   r"NATIONAL GUARD|BUILDING|POOL BAR|POOL GRILL|POOLSIDE|CLUBHOUSE|CONDOMINIUM|ASSOCIATION|HOA|MARINA|RV RESORT|"
                   r"CAMPGROUND|MOBILE HOME|ESTATES|PARK OPERATIONS|VENDING)\b")
+# What the license calls the business counts more than what a map listing adds to its name (22 Dec 2026): "& Catering", "at Orange Park
+# Country Club" or "Liquor Store" hides a place only if the license's own name says so too.
+listed = ~o.src.eq("official")
+_names, _lics = F["name"].tolist(), F["lic"].tolist()
+lic_name = pd.Series([" ".join(_names[int(b)].upper().split()) if b == b and isinstance(_names[int(b)], str) else "" for b in o.biz], index=o.index)
+lic_id = pd.Series([str(_lics[int(b)]) if b == b else "" for b in o.biz], index=o.index)
+lic_type = lic_id.str[:3]
+same_name = pd.Series([bool(l) and own_name(n, l)[0] for n, l in zip(o.name_out.fillna(""), lic_name)], index=o.index)
+SHOP = re.compile(r"\s*(?:(?:&|/|-|\band\b)\s*)?\b(?:liquor store|smoke shop|vape shop)\b(?:\s*(?:&|/|\band\b))?", re.I)
+shop = listed & same_name & o.name_out.fillna("").str.contains(SHOP) & ~lic_name.str.contains(r"\b(?:LIQUORS?|SMOKE|VAPE|TOBACCO)\b", regex=True)
+o.loc[shop, "name_out"] = o.name_out[shop].map(lambda n: " ".join(SHOP.sub(" ", n).split()) or n)   # the shop next door: Cheers, not "Cheers Liquor Store"
+print("a shop's words dropped from a bar's or restaurant's name:", int(shop.sum()), o.name_out[shop].tolist())
 kd = o.name_out.map(norm_name).fillna("")
 k_ = o.k.fillna("")
 busy = o.reviews.fillna(0) >= 200
 gfirst = o.gcats.fillna("").str.split("|").str[0]
+# norm_name drops RESTAURANT and CAFE, so these two are looked for in the names as they are written
+EATERY_WORD = r"\b(?:RESTAURANTE?|CAF[EÉ])S?\b"
+says_eatery, lic_eatery = o.name_out.fillna("").str.upper().str.contains(EATERY_WORD, regex=True), lic_name.str.contains(EATERY_WORD, regex=True)
+NOT_AN_EATERY = re.compile(r"\b(?:LAQUINTA|HOME2SUITES|CLUB ?HOUSE|CTRY CLUB|LIQUORS?)\b")
+lic_kd = lic_name.map(norm_name)
+lic_clean = lic_name.ne("") & lic_type.ne("CAT") & ~pd.concat([lic_kd.str.contains(rx) for rx in (STORE, HARD, SOFT, CANDY, NOT_AN_EATERY)], axis=1).any(axis=1)
+own_clean = listed & lic_clean & same_name & ~kd.str.contains(r"\b(?:CORPORATE OFFICE|COMMISSARY|PLAYGROUND)\b")
+own_food = own_clean & (o.cat.isin(["restaurant", "bar"]) | lic_eatery | lic_kd.str.contains(REALFOOD) | lic_name.str.contains("SODA FOUNTAIN"))
 plainly_food = kd.str.contains(REALFOOD) | o.cat.isin(["bar", "brewery", "coffee_shop", "cafe"]) \
     | gfirst.str.contains(r"\b(?:Bar|Pub|Restaurant|Cafe|Café|Coffee|Tavern|Grill|Brewery|Diner|Bakery)\b", regex=True)
 brand_store = o.brand_n.isin(["Publix", "Winn-Dixie", "Sedano's", "Walmart", "Target", "Wawa", "RaceTrac", "Circle K", "7-Eleven", "Sheetz",
@@ -1109,8 +1129,9 @@ brand_store = o.brand_n.isin(["Publix", "Winn-Dixie", "Sedano's", "Walmart", "Ta
 store = kd.str.contains(STORE) | k_.str.contains(r"\b(?:GAS STATION)\b") | brand_store \
     | (o.dom.isin(STORE_DOMS_ALL) & ~plainly_food) | (kd.str.contains(CANDY) & ~kd.str.contains(REALFOOD) & ~busy)
 store &= ~o.name_out.fillna("").str.contains(r"\bcaf[eé]\s*(?:&|and)\s*wine shop\b", case=False, regex=True)   # Il Mercato Cafe & Wine Shop, 63 seats
+store &= ~own_food
 venue = kd.str.contains(HARD) | k_.str.contains(HARD) | o.name.fillna("").str.upper().str.contains(r"\(T-?\d|\bGATE [A-Z]?\d|\bCONCOURSE [A-H]\b", regex=True) \
-    | (kd.str.contains(SOFT) & ~(busy | plainly_food))
+    | (kd.str.contains(SOFT) & ~(busy | plainly_food | own_clean | (listed & says_eatery & (lic_eatery | lic_clean))))
 # "Quinn's at JW Marriott Marco Island" on the license "QUINNS": the hotel or airport after "at" or in brackets says where the place is, not
 # what it is, when neither the words before it nor the license's own name are a hotel's, an airport's or a store's. The same goes for one
 # after the name of a license that calls itself a restaurant (Fontana Italian Biltmore Hotel Miami for FONTANA RESTAURANT; CALUSA RESTAURANT -
@@ -1148,7 +1169,48 @@ LICENSE_ONLY_NONREST = re.compile(r"\b(?:APARTMENTS?|POOLS?|SWIM|AQUATIC|ASSOCIA
                                   r"SUITES|THEATRE|THEATER|CINEMA|BOWL|LANES|STADIUM|ARENA|RESORT|VILLAS?|CONDO|CLUB$|MARINA|SCHOOL|ACADEMY|"
                                   r"CHURCH|HOSPITAL|SENIOR|LIVING|CARE|REHAB|SHIP|AIRLINES?)\b")
 club = kd.str.contains(r"\bCLUB\b") & ~kd.str.contains(r"NIGHT ?CLUB|CLUB HOUSE GRILL|SANDWICH|SUPPER CLUB")
-venue |= lic_only & (kd.str.contains(LICENSE_ONLY_NONREST) | club) & ~busy & ~kd.str.contains(REALFOOD) & ~where
+# a restaurant that also caters, has a banquet hall or stands at a marina says both ("Boondocks Restaurant & Catering"); it stays when its
+# name has no other such word (Club of Admirals Cove Marina Cafe). A license that calls itself a restaurant is one, unless it is a club's
+# (Sailfish Club Restaurant) or a company's (Restaurant Partners Management); the Q Club is a hotel, its Ilios is open to all
+BESIDES = re.compile(r"\b(?:RESTAURANTE?|CAF[EÉ])\s*(?:&|AND|/)\s*(?:CATERING|BANQUET HALL|MARINA)\b|\b(?:CATERING|MARINA)\s+(?:(?:&|AND)\s+)?(?:RESTAURANTE?|CAF[EÉ])\b")
+CLUB = re.compile(r"\bCLUB\b(?! (?:&|AND) RESTAURANT)")
+
+
+def besides(name):
+    rest = norm_name(BESIDES.sub(" ", name.upper()))
+    return bool(BESIDES.search(name.upper())) and not any(rx.search(rest) for rx in (STORE, HARD, SOFT, CANDY, LICENSE_ONLY_NONREST, CLUB))
+
+
+both = lic_only & ~kind_lic.isin(["park", "catering"]) & o.name_out.fillna("").map(besides)
+a_restaurant = lic_name.str.contains(r"\bRESTAURANTE?\b(?! (?:PARTNERS|GROUP|MANAGEMENT|HOLDINGS|VENTURES|CONCEPTS|CORP))", regex=True) \
+    & ~lic_name.str.replace(r"\b(?:KENNEL|NIGHT|JAZZ|Q) CLUB\b", " ", regex=True).str.contains(CLUB)
+venue &= ~both
+venue |= lic_only & (kd.str.contains(LICENSE_ONLY_NONREST) | club) & ~busy & ~kd.str.contains(REALFOOD) & ~where & ~both & ~a_restaurant
+# A license for a room behind the scenes is not a place to eat, though KITCHEN, CAFETERIA and LOUNGE are food words: employee cafeterias,
+# ballrooms, banquet, prep and production kitchens, pantries for suites, a hotel's, club's or arena's main kitchen, concierge lounges.
+# One that names a public outlet as well stays (GALAXY BAR & GALAXY GRILL/ EMPLOYEE CAFETERIA), and so does one a map lists.
+STAFF = r"(?:EMPLOYEE|EMPOYEE|STAFF|ASSOCIATE|TEAM MEMBER)(?:'?S)?"
+BEHIND = re.compile(
+    rf"\b{STAFF} (?:CAFETERIA|CAF[EÉ]|DINING(?: ROOM| KITCHEN)?|KITCHEN|LOUNGE|GRILL|RESTAURANT|PANTRY)\b|\b(?:MINI )?GRILL \(?EMPLOYEE\)?$|"
+    r"\bBALL ?ROOMS?\b|\bBANQUET (?:HALL |ROOMS? |FACILITY |PRODUCTION |SUPPORT |PREP )?(?:LL |MAIN )?KITCHEN\b|"
+    r"\b(?:PRODUCTION|SUPPORT|COMMISS?ARY|WARMING|SATELLITE|FINISHING|AUXILL?I?ARY|CONCESSIONS|CARTS|CONFERENCE CENTER) KITCHEN\b|\bPRODUCTION FACILIT|"
+    r"(?:^|\b(?:RESORT|CENTER) )PASTRY KITCHEN$|(?:^|[-/]\s*|\b(?:FLOOR|LEVEL|POOL) )PREP KITCHEN\b|(?:^|\b(?:HOTEL|CLUB)\b.*)\bCATERING KITCHEN$|"
+    r"\bBACK OF (?:THE )?HOUSE\b|^MEETING ROOMS$|\bKITCHEN PREP AREA\b|^ROOM SERVICE(?: KITCHEN)?$|\bCONCIERGE LOUNGE\b|"
+    r"\b(?:SUITE|FLOOR|FLICKER|NW|SW) PANTR(?:Y|IES)\b|\b(?:INSEAT|PREMIUM|BALCONY) PANTRY\b|^MAIN KITCHEN(?: #\d+| RECEIVING AND BANQUET)?$|"
+    r"\b(?:HOTEL|RESORT|MARRIOTT|HILTON|HYATT|WYNDHAM|RITZ CARLTON|CONRAD|GOLF|YACHT|C C|CLUB|ARENA|CENTER|RACING)\b.*\bMAIN KITCHEN\b|"
+    r"\bMAIN KITCHEN\b.*\b(?:FLOOR|LEVEL|BASEMENT|CLUB)\b")
+OUTLET = re.compile(r"\b(?:BAR|GRILLE?|RESTAURANT|CAF[EÉ]|BISTRO|LOUNGE|PUB|TAVERN|DELI|GRAB (?:AND|&|N) GO|TOPGOLF)\b")
+
+
+def back_room(own):
+    rest = re.sub(r"\b(?:CLUB|EXECUTIVE|CONCIERGE|HONORS) LOUNGE\b", " ", BEHIND.sub(" ", own))
+    return bool(BEHIND.search(own)) and not OUTLET.search(rest)
+
+
+# open to the public all the same: Goldcoast Ballroom holds public dances several days a week and has a bar (goldcoastballroom.com, 22 Dec 2026)
+back = lic_only & lic_name.map(back_room) & ~lic_id.isin(["SEA1618464"])
+print("rooms behind the scenes hidden:", int((back & ~venue & ~store).sum()))
+venue |= back
 o["venue"] = store | venue | o.legal_hidden
 # Disney and Universal: a restaurant inside a ticketed park or a resort stays (and says so); theme-park carts and kiosks are hidden
 o["legal"] = [F.legal.iat[int(b)] if b == b else None for b in o.biz]
@@ -1465,7 +1527,7 @@ for i_ in o.index[o.biz.notna() & o.src.ne("official") & ~o.hc]:
 print("names replaced by DBPR's current business at export:", len(_late), _late[:10])
 smoke = o.name_out.str.contains(r"\bvape\b|smoke shop|\btobacco\b|cigar lounge|\bcbd\b|dispensary|head shop|cannabis|marijuana|\bkava\b|kratom", case=False, regex=True)
 o.loc[smoke, "venue"] = True
-# kitchens that are not open to the public, checked by hand (a nonprofit's, QA 2026-12-21): data/research/not_public.json, by license
+# places that aren't open to the public, and licenses whose place a map listing already shows, checked by hand: data/research/not_public.json, by license
 NOT_PUBLIC = json.load(open(f"{DATA}/research/not_public.json"))["places"] if os.path.exists(f"{DATA}/research/not_public.json") else []
 not_public = o.lic_no.isin({p["lic"] for p in NOT_PUBLIC})
 o.loc[not_public, "venue"] = True
