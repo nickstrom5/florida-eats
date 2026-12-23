@@ -61,8 +61,13 @@ from Google Fonts. The eatsranked.com hub card keeps the hub's shared design (co
   researched place landed on the branch at its researched address (the name-only fallback never takes another branch).
 - A license's inspections and match names come from its current business only (`official.current_era`): when a restaurant changes
   hands the license number often stays, and visits under the previous business's name are not this place's. Same-day visits sort by
-  inspection number, then visit; "latest routine inspection" counts come from first visits, not callbacks (DBPR files those as
-  "Routine - Food" too). Closures join a license only when the name or house number agrees (the closure file has no license type).
+  inspection number, then visit. Closures join a license only when the name or house number agrees (the closure file has no license type).
+- "Latest routine inspection" counts come from the inspection, never from a callback (`pipeline/routine.py`). DBPR files callbacks as
+  "Routine - Food" too, usually as visit 2 or later but sometimes as visit 1 under a new number, and it sometimes rewords an inspection
+  as "Call Back" weeks later. `test_routine.py` must pass; `qa_licenses.py` fails if a place shows a callback's counts, and prints how
+  many places it can't fully judge. The rule can err: at each refresh look at the visits `florida.py` lists under "first visits worded as
+  callbacks that decide a place's routine counts". If a place had two routine inspections on one day, it shows the one that found more
+  violations (Nick, 2026-12-23); `florida.py` lists those days too.
 - A map listing tied to a license whose current business has another name takes DBPR's name (the listing can be a closed tenant's);
   a hotel's or company's license keeps the restaurant's own name.
 - Picks never depend on row order (2026-12-22). Among licenses that match a listing about equally, `listings_util.best_license` decides:

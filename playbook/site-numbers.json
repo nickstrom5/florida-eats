@@ -412,12 +412,12 @@
  "noindex_pages": [],
  "web_app_data_bytes": {
   "data/core.json": {
-   "raw": 4778837,
-   "gzip": 977550
+   "raw": 4778839,
+   "gzip": 977555
   },
   "data/detail-alachua.json": {
    "raw": 199253,
-   "gzip": 36616
+   "gzip": 36618
   },
   "data/detail-baker.json": {
    "raw": 10863,
@@ -425,11 +425,11 @@
   },
   "data/detail-bay.json": {
    "raw": 196900,
-   "gzip": 35210
+   "gzip": 35212
   },
   "data/detail-bradford.json": {
    "raw": 13362,
-   "gzip": 3019
+   "gzip": 3020
   },
   "data/detail-brevard.json": {
    "raw": 464337,
@@ -437,7 +437,7 @@
   },
   "data/detail-broward.json": {
    "raw": 1484441,
-   "gzip": 268580
+   "gzip": 268589
   },
   "data/detail-calhoun.json": {
    "raw": 5067,
@@ -449,11 +449,11 @@
   },
   "data/detail-citrus.json": {
    "raw": 93551,
-   "gzip": 16943
+   "gzip": 16944
   },
   "data/detail-clay.json": {
-   "raw": 114857,
-   "gzip": 22086
+   "raw": 114858,
+   "gzip": 22088
   },
   "data/detail-collier.json": {
    "raw": 334454,
@@ -461,7 +461,7 @@
   },
   "data/detail-columbia.json": {
    "raw": 42012,
-   "gzip": 8113
+   "gzip": 8114
   },
   "data/detail-desoto.json": {
    "raw": 15201,
@@ -473,15 +473,15 @@
   },
   "data/detail-duval.json": {
    "raw": 776583,
-   "gzip": 144056
+   "gzip": 144054
   },
   "data/detail-escambia.json": {
    "raw": 227109,
-   "gzip": 36677
+   "gzip": 36680
   },
   "data/detail-flagler.json": {
    "raw": 77928,
-   "gzip": 14671
+   "gzip": 14672
   },
   "data/detail-franklin.json": {
    "raw": 15392,
@@ -493,7 +493,7 @@
   },
   "data/detail-gilchrist.json": {
    "raw": 5626,
-   "gzip": 1482
+   "gzip": 1481
   },
   "data/detail-glades.json": {
    "raw": 2943,
@@ -505,15 +505,15 @@
   },
   "data/detail-hamilton.json": {
    "raw": 2633,
-   "gzip": 738
+   "gzip": 740
   },
   "data/detail-hardee.json": {
    "raw": 11904,
-   "gzip": 2587
+   "gzip": 2588
   },
   "data/detail-hendry.json": {
    "raw": 21287,
-   "gzip": 4058
+   "gzip": 4059
   },
   "data/detail-hernando.json": {
    "raw": 113458,
@@ -521,11 +521,11 @@
   },
   "data/detail-highlands.json": {
    "raw": 63341,
-   "gzip": 11677
+   "gzip": 11678
   },
   "data/detail-hillsborough.json": {
    "raw": 991377,
-   "gzip": 180336
+   "gzip": 180338
   },
   "data/detail-holmes.json": {
    "raw": 5835,
@@ -533,11 +533,11 @@
   },
   "data/detail-indian-river.json": {
    "raw": 117237,
-   "gzip": 21807
+   "gzip": 21809
   },
   "data/detail-jackson.json": {
    "raw": 24371,
-   "gzip": 4490
+   "gzip": 4491
   },
   "data/detail-jefferson.json": {
    "raw": 5662,
@@ -549,7 +549,7 @@
   },
   "data/detail-lake.json": {
    "raw": 241521,
-   "gzip": 45012
+   "gzip": 45011
   },
   "data/detail-lee.json": {
    "raw": 579017,
@@ -557,7 +557,7 @@
   },
   "data/detail-leon.json": {
    "raw": 210930,
-   "gzip": 37031
+   "gzip": 37032
   },
   "data/detail-levy.json": {
    "raw": 25237,
@@ -565,39 +565,39 @@
   },
   "data/detail-liberty.json": {
    "raw": 479,
-   "gzip": 226
+   "gzip": 225
   },
   "data/detail-madison.json": {
    "raw": 5870,
-   "gzip": 1245
+   "gzip": 1247
   },
   "data/detail-manatee.json": {
    "raw": 286508,
-   "gzip": 51575
+   "gzip": 51577
   },
   "data/detail-marion.json": {
    "raw": 203833,
-   "gzip": 38381
+   "gzip": 38380
   },
   "data/detail-martin.json": {
    "raw": 142685,
-   "gzip": 25848
+   "gzip": 25847
   },
   "data/detail-miami-dade.json": {
    "raw": 2082998,
-   "gzip": 377221
+   "gzip": 377223
   },
   "data/detail-monroe.json": {
    "raw": 195754,
-   "gzip": 36824
+   "gzip": 36823
   },
   "data/detail-nassau.json": {
    "raw": 73288,
-   "gzip": 14375
+   "gzip": 14376
   },
   "data/detail-okaloosa.json": {
    "raw": 200611,
-   "gzip": 32065
+   "gzip": 32066
   },
   "data/detail-okeechobee.json": {
    "raw": 26326,
@@ -605,15 +605,15 @@
   },
   "data/detail-orange.json": {
    "raw": 1381951,
-   "gzip": 242813
+   "gzip": 242812
   },
   "data/detail-osceola.json": {
    "raw": 289942,
-   "gzip": 51541
+   "gzip": 51542
   },
   "data/detail-palm-beach.json": {
    "raw": 1110862,
-   "gzip": 201151
+   "gzip": 201144
   },
   "data/detail-pasco.json": {
    "raw": 326170,
@@ -625,11 +625,11 @@
   },
   "data/detail-polk.json": {
    "raw": 385147,
-   "gzip": 64116
+   "gzip": 64117
   },
   "data/detail-putnam.json": {
    "raw": 36415,
-   "gzip": 7245
+   "gzip": 7246
   },
   "data/detail-santa-rosa.json": {
    "raw": 86065,
@@ -637,11 +637,11 @@
   },
   "data/detail-sarasota.json": {
    "raw": 371870,
-   "gzip": 67489
+   "gzip": 67491
   },
   "data/detail-seminole.json": {
    "raw": 324164,
-   "gzip": 59669
+   "gzip": 59670
   },
   "data/detail-st-johns.json": {
    "raw": 260517,
@@ -649,7 +649,7 @@
   },
   "data/detail-st-lucie.json": {
    "raw": 192196,
-   "gzip": 34615
+   "gzip": 34616
   },
   "data/detail-sumter.json": {
    "raw": 72417,
@@ -657,11 +657,11 @@
   },
   "data/detail-suwannee.json": {
    "raw": 20954,
-   "gzip": 4256
+   "gzip": 4261
   },
   "data/detail-taylor.json": {
    "raw": 8946,
-   "gzip": 1905
+   "gzip": 1906
   },
   "data/detail-union.json": {
    "raw": 2841,
@@ -669,7 +669,7 @@
   },
   "data/detail-volusia.json": {
    "raw": 444261,
-   "gzip": 84051
+   "gzip": 84046
   },
   "data/detail-wakulla.json": {
    "raw": 17465,
@@ -677,11 +677,11 @@
   },
   "data/detail-walton.json": {
    "raw": 124236,
-   "gzip": 20497
+   "gzip": 20499
   },
   "data/detail-washington.json": {
    "raw": 12255,
-   "gzip": 2312
+   "gzip": 2311
   },
   "data/fl_shapes.json": {
    "raw": 293505,

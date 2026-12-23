@@ -33,7 +33,9 @@ GOOD_SOURCES = {"meta", "AllThePlaces", "DAC"}
 BASE = {1: 600_000, 2: 1_000_000, 3: 2_200_000, 4: 3_500_000}   # typical yearly sales by price tier (same as Chicago)
 B_FIT = 0.764   # review-volume exponent fit on Chicago's published sales (chi-eats meta.model.b)
 DMETA = json.load(open(f"{FL}/dbpr_meta.json"))
-TODAY = str(dt.date.today())
+# the data's date: a rebuild from unrefetched sources keeps the published one and goes out as a correction (FL_GENERATED=2026-12-22),
+# as in ca-eats and nv-eats
+GENERATED = os.environ.get("FL_GENERATED") or str(dt.date.today())
 CAFE = {"coffee_shop", "cafe", "smoothie_juice_bar"}
 TAX_CUISINE = {
     "pizza_restaurant": "Pizza", "mexican_restaurant": "Mexican", "taco_restaurant": "Mexican", "texmex_restaurant": "Mexican",
@@ -1322,6 +1324,7 @@ clo_by = {k: g for k, g in C_.groupby("num")}
 # belongs to a license only if the name or the house number agrees (LongHorn once showed a caterer's roach closures). Closures filed
 # under 9999999 are matched by house number and town, and the name.
 from official import same_business, current_era
+from routine import latest_routine, same_day, to_look_at
 from addr import street_nums as _snums
 clo_unk = collections.defaultdict(list)
 for r in C_[C_.num.eq("9999999")].itertuples():
@@ -1338,7 +1341,7 @@ def closures_for(f):
 R_ = pd.read_parquet(f"{FL}/discipline.parquet")
 fine_by = {k: g for k, g in R_.sort_values(["num", "order_date", "case"]).groupby("num")}
 cols_i = ["in_g", "in_disp", "in_d", "in_t", "in_rd", "in_hp", "in_im", "in_bs", "in_n", "in_eo", "in_hist", "in_cl", "in_fines", "lic_no", "seats"]
-recs = []
+recs, judged, doubles = [], [], []
 for b in o.biz:
     if b != b:
         recs.append([None] * len(cols_i)); continue
@@ -1354,8 +1357,12 @@ for b in o.biz:
     if g is None or not len(g):
         recs.append([None] * 10 + [None, cl_list or None, fn_list or None, f.lic, int(f.seats)]); continue
     last = g.iloc[-1]
-    rout = g[g.itype.eq("Routine - Food") & g.visit.eq(1)]   # DBPR files callbacks as "Routine - Food" too: the counts come from first visits
-    lr = rout.iloc[-1] if len(rout) else None
+    visits = list(g.itertuples())
+    lr = latest_routine(visits)   # the counts come from the routine inspection itself, never from a callback (routine.py)
+    judged += [(f.lic, f["name"], r.d, r.insp_no, r.disp, r.hp, r.im, r.bs, "kept as the inspection" if lr is not None and r.Index == lr.Index
+                else f"taken as a callback, shown: {lr.d if lr is not None else None}") for r in to_look_at(visits)]
+    if twodays := same_day(visits):
+        doubles.append((f.lic, f["name"], lr.d, "shown", lr.insp_no, "of", *(f"{r.insp_no}: {r.hp:g}/{r.im:g}/{r.bs:g} {r.disp};" for r in twodays)))
     hist = [[r.d, r.itype, r.disp, None if r.hp != r.hp else int(r.hp), None if r.im != r.im else int(r.im), None if r.bs != r.bs else int(r.bs), r.cats]
             for r in g.iloc[::-1].head(12).itertuples()]
     recs.append([GRP.get(last.group), last.disp, last.d, last.itype, lr.d if lr is not None else None,
@@ -1365,6 +1372,12 @@ for b in o.biz:
 o[cols_i] = pd.DataFrame(recs, index=o.index, columns=cols_i)
 print("places with DBPR inspections:", int(o.in_disp.notna().sum()), "| latest result group:",
       o.in_g.map({0: "met", 1: "followup", 2: "closed"}).value_counts().to_dict(), "| through", DMETA["through"])
+print("first visits worded as callbacks that decide a place's routine counts, look at them by hand:", len(judged))
+for x in sorted(judged):
+    print("  ", *x)
+print("two routine inspections with different counts on the day a place shows, look at them by hand:", len(doubles))
+for x in sorted(doubles):
+    print("  ", *x)
 
 
 def own_jbf(jb):
@@ -1603,7 +1616,7 @@ CATNAMES = {"1": "Approved source", "2": "Original container: properly labeled, 
             "42": "Cleaning and maintenance equipment", "43": "Complete separation from living/sleeping area/private premise; kitchen restricted",
             "50": "Current license properly displayed", "51": "Other conditions sanitary and safe operation", "52": "Misrepresentation; misbranding",
             "53": "Food management certification valid / Employee training verification", "54": "Florida Clean Indoor Air Act", "55": "Automatic Gratuity Notice"}
-meta_common = {"generated": TODAY, "overture_release": "2026-09-23.1", "inspections_through": DMETA["through"], "dbpr_fetched": DMETA["fetched"],
+meta_common = {"generated": GENERATED, "overture_release": "2026-09-23.1", "inspections_through": DMETA["through"], "dbpr_fetched": DMETA["fetched"],
                "inspections_since": "2023-07-01",
                "counties": COUNTIES, "regions": REGIONS, "tags": TAGS, "srcs": SRCS, "groups": GROUPS, "dispositions": DISP, "itypes": ITYPE,
                "catnames": CATNAMES}

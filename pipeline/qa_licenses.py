@@ -6,7 +6,7 @@ probably someone else's: Flagler Fish Company's license once sat on Flagler Tea 
 number but names that aren't one business (official.same_business), e.g. a Subway listing on Church's Chicken's license at a shared
 address. Each suspect is either a real mismatch to fix in the pipeline or a known good pair to list in OK below, with why.
 """
-import glob, json, sys
+import collections, datetime as dt, glob, json, sys
 import os
 import pandas as pd
 from rapidfuzz import fuzz
@@ -14,6 +14,8 @@ from common import FL, DATA, norm_name, _stems, GENERIC, kind_conflict, real_sha
 from addr import street_nums
 from listings_util import _close_words
 from official import same_business
+from dbpr import GROUP
+from routine import CALLBACK, is_callback
 import re
 HOLDER = re.compile(r"\b(?:INN|HOTEL|RESORT|SUITES|MOTEL|LODGE|HILTON|MARRIOTT|HYATT|COURTYARD|SHERATON|WYNDHAM|ALOFT|CLUB|TEMPLE|HOSPITAL|UNIVERSITY|COLLEGE|SODEXO|ARAMARK|EUREST|MORRISON|CONCESSIONS?)\b")
 LEGALISH = re.compile(r"\b(?:HOLDINGS?|ENTERPRISES?|GROUP|MANAGEMENT|VENTURES?|PARTNERS|INVESTMENTS?|PROPERTIES|OPERATIONS|SERVICES|SOLUTIONS|HOSPITALITY|LLC|INC|CORP)\b")
@@ -24,7 +26,8 @@ for f in glob.glob(f"{DATA}/app/detail-*.json"):
     DET.update(json.load(open(f)))
 L = pd.read_pickle(f"{FL}/official.pkl").drop_duplicates("lic").set_index("lic")   # keys: the business name, its DBAs and legal name
 VIA = json.load(open(f"{FL}/app_via.json")) if os.path.exists(f"{FL}/app_via.json") else {}
-# place ids checked by hand: the same business under another name at the same spot
+# place ids checked by hand: the same business under another name at the same spot; with a date ("8c8d3970fd80 2026-12-03"), a routine
+# inspection worded as a callback (the last check)
 OK = {
     "8c8d3970fd80",   # Country Creek Country Club (Estero): DBPR licenses its restaurant as THE VILLAGES OF COUNTRY CREEK, DBA CREEKSIDE
                       # RESTAURANT, on the club's grounds (21180 Country Creek Rd; the club's listing says 21131 Country Creek Dr)
@@ -68,14 +71,50 @@ print(f"places with a license: {n} | name and address both disagree: {len(sus)} 
 for x in sus[:60] + same_addr[:60]:
     print("  ", x)
 
-# the latest routine inspection is the place's own: never after its latest visit, and among its visits when they are all listed. Until
-# 2026-12-22 florida.py's merge of a place listed twice could give it the other license's routine date and counts.
-mixed = []
+# the latest routine inspection is the place's own: never after its latest visit, and among its visits with the same counts, unless it is
+# older than the visits listed (the app lists the newest 8). Until 2026-12-22 florida.py's merge of a place listed twice could give it the
+# other license's routine date and counts.
+mixed, older = [], 0
 for p in D["places"]:
     v = (DET.get(p["id"]) or {}).get("in") or {}
-    if v.get("rd") and (v["rd"] > p["in"][1] or (v["n"] <= len(v["h"]) and v["rd"] not in {h[0] for h in v["h"]})):
-        mixed.append((p["id"], p["n"], DET[p["id"]].get("lic"), "routine", v["rd"], "latest visit", p["in"][1]))
-print(f"places with another license's routine counts: {len(mixed)}")
+    if not v.get("rd"):
+        continue
+    there = any(h[0] == v["rd"] and h[3:6] == p["in"][2:5] for h in v["h"])
+    covered = v["n"] <= len(v["h"]) or v["rd"] > v["h"][-1][0]   # it would be listed
+    if v["rd"] > p["in"][1] or (covered and not there):
+        mixed.append((p["id"], p["n"], DET[p["id"]].get("lic"), "routine", v["rd"], *p["in"][2:5], "latest visit", p["in"][1]))
+    elif not there:
+        older += 1
+print(f"places with another license's routine counts: {len(mixed)} | not checked, older than the visits listed: {older}")
 for x in mixed[:60]:
     print("  ", x)
-sys.exit(1 if sus or same_addr or mixed else 0)
+
+# and it is an inspection, not a callback that DBPR filed as a first visit (routine.py). Until 2026-12-22.3 eleven places showed a
+# callback's date and its counts, mostly 0. The app lists the newest 8 visits: where the inspection is the last of them, the visit before it
+# isn't there to judge by, only its wording. Worded as a callback it is printed too: look up the license's visits in
+# data/fl/inspections.parquet, and if it is the inspection, add the place id with the date to OK.
+Visit = collections.namedtuple("Visit", "date disp group hp im bs")
+
+
+def suspect(place, h, i, whole):
+    """Is visit i a callback? h: the place's listed visits, newest first; whole: these are all it has."""
+    if whole or i + 1 < len(h):
+        return is_callback(h[i + 1] if i + 1 < len(h) else None, h[i])
+    return bool(CALLBACK.search(h[i].disp)) and f"{place} {h[i].date}" not in OK
+
+
+callbacks, last = [], 0
+for p in D["places"]:
+    v = (DET.get(p["id"]) or {}).get("in") or {}
+    h = [Visit(dt.date.fromisoformat(d), D["dispositions"][o], GROUP.get(D["dispositions"][o]), *c) for d, _, o, *c in v.get("h") or []]
+    on = [i for i, x in enumerate(h) if str(x.date) == v.get("rd") and [x.hp, x.im, x.bs] == p["in"][2:5]]
+    whole = v.get("n", 0) <= len(h)
+    cut = not whole and on == [len(h) - 1]
+    last += cut
+    if on and all(suspect(p["id"], h, i, whole) for i in on):
+        callbacks.append((p["id"], p["n"], DET[p["id"]].get("lic"), "routine", v["rd"], h[on[0]].disp, *p["in"][2:5],
+                          *["the visit before isn't listed: look it up"] * cut))
+print(f"places with a callback's counts as their routine inspection's: {len(callbacks)} | judged by its wording alone: {last}")
+for x in callbacks[:60]:
+    print("  ", x)
+sys.exit(1 if sus or same_addr or mixed or callbacks else 0)
