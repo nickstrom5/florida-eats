@@ -5,6 +5,8 @@ DBPR's license file has street addresses but no coordinates. In order:
              (directions, type and ordinals normalized) and same zip; then the same number and street core when that is unique in the zip.
 2. "census"  the US Census Bureau's public batch geocoder for the rest (exact or non-exact match, in Florida, agreeing on zip or town).
              Answers are cached in data/fl/geocode_census.json, so a rebuild only asks about new addresses.
+3. "ov-name" a map listing of the same name in the same zip or town (small-town addresses missing from both sources above).
+4. "address" the licenses already placed, or else the map listings, at the license's own house number, street and zip.
 florida.py may still move a license onto its matched map listing when the two agree on the address.
 """
 import csv, io, json, os, re, time
@@ -120,18 +122,42 @@ for lic, a, c, z in zip(L.lic, L.addr, L.city_raw, L.zip):
 # when both have one: by name alone this put Flagler Fish Company on an old listing a block away (then on the tea shop next to it),
 # a Burger King on another Burger King, and stadium stands on their brands' other locations.
 from common import norm_name, canon_city, _stems, GENERIC
-from addr import street_nums
+from addr import street_nums, street_compat, DIRS
 from rapidfuzz import fuzz
+
+
+def same_street(a, b):
+    """The same street, allowing one slip in its spelling (UNIVERSAL STUDIO PLZ) but no other number or direction in it."""
+    dig, dirs = (lambda s: re.findall(r"\d+", s)), (lambda s: {w for w in s.split() if w in DIRS})
+    return street_compat(a, b) or (dig(a) == dig(b) and not (dirs(a) and dirs(b) and not dirs(a) & dirs(b)) and fuzz.ratio(a, b) >= 88)
+
+
+def at_address(sources, nums, st, z, most=0.75):
+    """The middle of the points at an address, if three in four of them lie within 150 m of it (a mall's or a resort's can be scattered)."""
+    pts = [p for points in sources for n in sorted(nums) for st2, *p in points.get((n, z), []) if isinstance(st, str) and same_street(st, st2)]
+    if not pts:
+        return None
+    la, lo = float(np.median([p[0] for p in pts])), float(np.median([p[1] for p in pts]))
+    near = sum(np.hypot((p[0] - la) * 111000, (p[1] - lo) * 99000) <= 150 for p in pts)
+    return (la, lo) if near >= most * len(pts) else None
+
+
 left = L[~L.lic.isin(out)].copy()
 if len(left):
-    OV = duckdb.connect().execute(f"""SELECT name, street, city, zip, lat, lon FROM '{FL}/overture_fl_bbox.parquet'
-                                      WHERE region = 'FL' AND name IS NOT NULL""").df()
+    OV = duckdb.connect().execute(f"""SELECT id, name, brand, street, city, zip, lat, lon, confidence FROM '{FL}/overture_fl_bbox.parquet'
+                                      WHERE region = 'FL' AND name IS NOT NULL ORDER BY id""").df()
+    spots = {}   # every listing at a house number and zip where a license is still unplaced
+    want = {(n, z) for a, z in zip(left.addr, left.zip) if isinstance(a, str) for n in street_nums(a)}
+    for s_, z, la, lo in zip(OV.street, OV.zip, OV.lat, OV.lon):
+        m = re.match(r"\s*(\d+)\b", s_) if isinstance(s_, str) else None
+        if m and (m.group(1), str(z).strip()[:5]) in want and street_key(s_)[1]:
+            spots.setdefault((m.group(1), str(z).strip()[:5]), []).append((street_key(s_)[1], la, lo))
     OV["k"] = OV.name.map(norm_name); OV["z5"] = OV.zip.fillna("").astype(str).str[:5]; OV["town"] = OV.city.map(lambda c: (canon_city(c) or "").lower())
     OV["num"] = [street_key(s_)[0] if isinstance(s_, str) else None for s_ in OV.street]
     by_zip = {z: g for z, g in OV.groupby("z5")}
     by_town = {t: g for t, g in OV.groupby("town")}
     n3, refused = 0, 0
-    for lic, nm, z, c, a in zip(left.lic, left.bname, left.zip, left.city_raw, left.addr):
+    for lic, nm, z, c, a, st in zip(left.lic, left.bname, left.zip, left.city_raw, left.addr, left.ast):
         k = norm_name(nm)
         if not k or len(k) < 4:
             continue
@@ -153,9 +179,40 @@ if len(left):
                 ok.append(i)
         if ok:
             hits = cands.iloc[ok]
-            if (hits.lat.max() - hits.lat.min()) < 0.01:   # one place, not a chain's several stores in one zip
+            # one place, not a chain's several stores in one zip: a listing with the license's own house number, or else listings close
+            # together (the turnpike's Wendy's has no house number, and the two Wendy's in 34785 are 8 km apart)
+            own = hits[hits.num.isin(nums)] if nums else hits[:0]
+            hits, wide = (own, False) if len(own) else (hits, hits.brand.notna().any() and hits.lon.max() - hits.lon.min() >= 0.01)
+            if (hits.lat.max() - hits.lat.min()) < 0.01 and not wide:
+                # listed twice: the closest name, then the nearer to all the listings at its address, then the surer listing, then the lower id
+                mid = at_address([spots], nums, st, z, most=0)
+                far = [0 if mid is None else round(np.hypot((la - mid[0]) * 111000, (lo - mid[1]) * 99000)) for la, lo in zip(hits.lat, hits.lon)]
+                hits = hits.assign(alike=[-fuzz.ratio(k, x) for x in hits.k], far=far).sort_values(["alike", "far", "confidence", "id"], ascending=[True, True, False, True])
                 out[lic] = (float(hits.lat.iat[0]), float(hits.lon.iat[0]), "ov-name"); n3 += 1
     print("placed by name on an Overture place in the same zip or town:", n3, "of", len(left), "| refused (house numbers differ):", refused)
+    # 4. "address": step 3 needs DBPR's own business name on a listing, so a license whose trade name changed dropped off the list (Flyers
+    # Cafe, 17050 N HWY 301, Citra; Havana, once Villa Pinar, 13685 S US HWY 441, Summerfield), and so did hundreds of restaurants in new
+    # plazas. Whatever its name, a placed license or a listing (any category) at the same house number, street and zip is the same spot.
+    # Checked on 6,000 licenses with an address point (22 Dec 2026): the listings are 12 m off at the median, 99% within 240 m, and 0.3%
+    # more than 500 m.
+    placed = {}
+    for lic, n, st, z in zip(L.lic, L.anum, L.ast, L.zip):
+        if lic in out and st and (n, z) in want:
+            placed.setdefault((n, z), []).append((st, *out[lic][:2]))
+    left, n4 = left[~left.lic.isin(out)], 0
+    for lic, a, st, z in zip(left.lic, left.addr, left.ast, left.zip):
+        nums = street_nums(a) if isinstance(a, str) else set()
+        # 1701 CONGRESS AVE may be N or S CONGRESS AVE: if the license leaves out a direction that others at its number give, they all count
+        bare = isinstance(st, str) and not DIRS & set(st.split()) and any(
+            DIRS & set(p[0].split()) and same_street(st, p[0]) for points in (placed, spots) for n in nums for p in points.get((n, z), []))
+        listed = at_address([spots], nums, st, z)
+        pt = at_address([placed, spots], nums, st, z) if bare else at_address([placed], nums, st, z) or listed
+        # the licenses and the listings half a kilometre or more apart (1350 NW 55 ST, 7535 DADELAND MALL): one of them is wrong, so neither is used
+        if pt and listed and np.hypot((pt[0] - listed[0]) * 111000, (pt[1] - listed[1]) * 99000) > 500:
+            pt = None
+        if pt:
+            out[lic] = (round(pt[0], 6), round(pt[1], 6), "address"); n4 += 1
+    print("placed on the licenses or listings at their own address:", n4, "of", len(left))
 
 G = pd.DataFrame([(k, *v) for k, v in out.items()], columns=["lic", "lat", "lon", "geo"])
 G.to_parquet(f"{FL}/lic_geo.parquet")

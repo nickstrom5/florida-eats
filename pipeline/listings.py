@@ -20,6 +20,7 @@ o = con.execute(f"""
          b.ds, b.n_soc, b.n_web, b.n_ph
   FROM '{FL}/overture_fl_bbox.parquet' a JOIN '{FL}/overture_fl_sources.parquet' b USING (id)
   WHERE a.region = 'FL' AND a.cat IN {EAT} AND a.name IS NOT NULL
+  ORDER BY a.id   -- a fixed order: between two equal listings the lower id comes first, not the one the file happens to list first
 """).df()
 o["src"] = o.ds.map(lambda x: next((s for s in x if s not in ("Overture", "Overture-signals")), None) if x is not None else None)
 o["ov_closed"] = o.status.eq("permanently_closed")
@@ -181,7 +182,7 @@ with gzip.open(f"{DATA}/ucsd/meta-Florida.json.gz", "rt") as f:
         if d.get("latitude") and any(FOODCAT.search(c) for c in cats) and not NOTFOOD.search(cats[0] if cats else "") \
                 and not HOST.search(cats[0] if cats else ""):
             G.append(d)
-G = pd.DataFrame(G)
+G = pd.DataFrame(G).sort_values("gmap_id", kind="stable").reset_index(drop=True)
 G["k"] = G.name.map(norm_name)
 G["st"] = G.k.map(lambda k: _stems(k) - GENERIC if k else set())
 G["closed21"] = G.state.fillna("").str.startswith("Permanently closed")
@@ -222,7 +223,8 @@ for oi, r in o.iterrows():
                 if (s >= 88 and dist < 150) or (s >= 75 and same_num):
                     pairs.append((s + (10 if same_num else 0) - dist / 25, oi, gi))
 taken_o, taken_g, gmatch = set(), set(), {}
-for sc, oi, gi in sorted(pairs, key=lambda t: -t[0]):   # one Google listing per business, best pairs first
+# one Google listing per business, best pairs first (both tables are in id order, so equal scores go to the lower ids)
+for sc, oi, gi in sorted(pairs, key=lambda t: (-t[0], t[1], t[2])):
     if oi in taken_o or gi in taken_g:
         continue
     taken_o.add(oi); taken_g.add(gi); gmatch[oi] = gi

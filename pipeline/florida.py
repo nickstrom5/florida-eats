@@ -23,7 +23,7 @@ import link_blocklist
 import tracking_params
 import official
 from official import REGION_OF
-from listings_util import official_match, _close_words
+from listings_util import _close_words, _near_word, _telling, _tokens, license_names, license_order, own_name
 from addr import street_key, street_nums, street_compat
 
 APP = os.environ.get("FL_APP") == "1"
@@ -90,9 +90,18 @@ o["lapsed"] = (o.off >= 0) & ~o.lic_active
 o.loc[~o.official, "off"] = -1
 print("listings matched to a current DBPR license:", int(o.official.sum()), "| only to a delinquent one:", int(o.lapsed.sum()))
 
+
+def lic_order(name, j):
+    """Sort key, best first, for the licenses (rows j of F) a place with this name could show: listings_util.license_order."""
+    f = F.loc[int(j)]
+    _, before, after = license_order(name, f["name"], f.kind, f.active, f.seats, f.lic)
+    return before + after
+
+
 # second pass: a current license nobody matched, sitting on an unmatched map listing (a slightly different name within 60 m, or the
 # only license and the only eating listing at one street address in one zip): the listing is that licensed place
-base_any = ~o.j_junk & ~o.j_outside & ~o.j_closedname & ~o.ov_closed & o.county.notna() & ~o.lapsed
+# (not one that ties between several licenses at its address, none of them with its name: listings_util.best_license)
+base_any = ~o.j_junk & ~o.j_outside & ~o.j_closedname & ~o.ov_closed & o.county.notna() & ~o.lapsed & ~o.tied
 U = F[F.active & F.kind.isin(["restaurant", "nonseating"]) & F.lat.notna() & ~F.index.isin(set(o.off[o.off >= 0]))]
 V = o[base_any & (o.off < 0)]
 vgrid = {}
@@ -135,7 +144,7 @@ for k_, js in akey_u.items():
         if any(official.same_business(o.k.iat[i_], k) for k in (U.at[j_, "keys"] or [])):
             pairs.append((50.0, i_, j_))
 taken_i, taken_j, n2 = set(), set(), 0
-for sc, i, j in sorted(pairs, key=lambda t: -t[0]):
+for sc, i, j in sorted(pairs, key=lambda t: (-t[0], lic_order(o.name.iat[t[1]], t[2]), o.id.iat[t[1]])):
     if i in taken_i or j in taken_j:
         continue
     taken_i.add(i); taken_j.add(j)
@@ -145,11 +154,18 @@ print("second pass: unmatched licenses placed on their own map listing:", n2, "o
 
 
 # ---------------------------------------------------------------- hand-checked research (data/research)
+def bare_st(a):
+    """An address without apostrophes, which never tell two streets apart (John's Pass Boardwalk, JOHNS PASS BOARDWALK)."""
+    return re.sub(r"['\u2019`]", "", a) if isinstance(a, str) else ""
+
+
 def curated_matcher(frame):
     """A researched place -> row of frame: same street number and street with a similar name; else a near-exact name in the same town;
-    else a near-exact name that's unique statewide (the research uses the real municipality, the listings the mailing town)."""
-    by_key = {}
-    for i, a in enumerate(frame.street):
+    else a near-exact name that's unique statewide (the research uses the real municipality, the listings the mailing town).
+    Several similar names at one address (a hotel's restaurants, one business's two licenses): the closest spelling, then a licensed
+    place, a seating license, the lower license number."""
+    by_key, streets = {}, list(frame.street.map(bare_st))
+    for i, a in enumerate(streets):
         sk = street_key(a)[1]
         for n in street_nums(a):
             if sk:
@@ -157,12 +173,14 @@ def curated_matcher(frame):
     towns = [canon_city(c).lower() if isinstance(c, str) else "" for c in frame.city]
     zips = [str(z)[:5] if isinstance(z, str) else "" for z in frame.zip]
     ks = list(frame.k.fillna(""))
-    streets = list(frame.street)
+    lics = [int(j) if j == j and j is not None and j >= 0 else None for j in frame.off]
+    after = [(1, 9, "") if j is None else (0, {"restaurant": 0, "nonseating": 1, "park": 2, "catering": 3}.get(F.kind.loc[j], 9), F.lic.loc[j]) for j in lics]
+    ids = list(frame.id.astype(str))
 
     def other_branch(c, i):
         """Both addresses say where they are, and it isn't the same spot: another location of a multi-location place (the research
         has Cuban Coffee Queen's Duval St shop, the listing its Front St one). Next-door numbers on one street are the same place."""
-        a, b = c.get("address") or "", streets[i] if isinstance(streets[i], str) else ""
+        a, b = bare_st(c.get("address")), streets[i]
         na, sa = street_key(a)
         nb, sb = street_key(b)
         if not (na and nb and sa and sb):
@@ -175,23 +193,21 @@ def curated_matcher(frame):
         bare = lambda n: re.sub(r"\s*\([^)]*\)", "", n or "")
         keys = {norm_name(bare(m)) for m in (c.get("match_names") or [])} | {norm_name(bare(c["name"]))}
         keys.discard("")
-        _, sk = street_key(c.get("address") or "")
-        cands = set()
-        for n in street_nums(c.get("address") or ""):
+        _, sk = street_key(bare_st(c.get("address")))
+        cands, nums = set(), street_nums(bare_st(c.get("address")))
+        for n in nums:
             cands.update(by_key.get((n, sk), []))
-            if not cands and sk:   # directions or street type missing on one side
-                for (n2, s2), v in by_key.items():
-                    if n2 == n and s2 and s2.split()[-1:] and (s2 in sk or sk in s2):
-                        cands.update(v)
+        if not cands and sk:   # directions or street type missing on one side
+            for (n2, s2), v in by_key.items():
+                if n2 in nums and s2 and s2.split()[-1:] and (s2 in sk or sk in s2):
+                    cands.update(v)
         ctown_ = (canon_city(c.get("city") or "") or "").lower()
         czip = str(c.get("zip") or "")[:5]
         # the same street number and name in another town is another place ("400 N Ocean Dr, Hollywood" vs "400 Ocean Dr, Miami Beach")
         cands = {i for i in cands if not ctown_ and not czip or towns[i] == ctown_ or (czip and zips[i] == czip)}
-        best, bs = None, 0
-        for i in cands:
-            s_ = max((fuzz.token_set_ratio(m, ks[i]) for m in keys), default=0)
-            if s_ >= 60 and s_ > bs:
-                best, bs = i, s_
+        alike = lambda f_, i: max((f_(m, ks[i]) for m in keys), default=0)
+        best = min((i for i in cands if alike(fuzz.token_set_ratio, i) >= 60),
+                   key=lambda i: (-alike(fuzz.token_set_ratio, i), -alike(fuzz.ratio, i), *after[i], ids[i]), default=None)
         # (no address-only match: in a shared building the one listing we have at an address is often a different business, and an
         # address-only fallback put Kabooki Sushi on a Jet's Pizza and Cuban Coffee Queen on a Key West bar; an unmatched researched
         # place is added on its own geocoded address instead)
@@ -335,10 +351,121 @@ print("kept listings:", int(keep.sum()), "of", len(o), "| official", int((keep &
 o = o[keep].reset_index(drop=True)
 
 # ---------------------------------------------------------------- duplicate listings of one place
+# The best listing first: a licensed one; among those the one that fits the license best (name_fit), then the better source, the closer
+# spelling, the lower id. A license keeps the names and listings of earlier tenants: 4100 N Wickham Rd, Melbourne is "PAPA JOHN'S PIZZA
+# #5402", and the Papa Murphy's listing there still fits a name on its older inspections.
+# Google counts only between unlicensed listings, so that the web and the app show a license under the same name.
 o["biz"] = o.off.where(o.off >= 0, np.nan)
-o["rank"] = o.official.astype(int) * 8 + o.in21.astype(int) * 4 + o.src.isin(GOOD_SOURCES).astype(int) * 2 + o.confidence.fillna(0)
-o = o.sort_values("rank", ascending=False).reset_index(drop=True)
-cell, drop = {}, set()
+
+
+IN_A_STORE = re.compile(r"\bairport\b|\bterminal\b|\bwal-?\s?mart\b", re.I)
+
+
+ARTICLES = {"THE", "EL", "LA", "LOS", "LAS", "IL", "LE", "LES"}
+NUMBERS = ["ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE", "TEN"]
+
+
+def shown_as(name, brand):
+    """The name a listing shows, to compare listings: its chain's plain name, unless it says more than that ("East Port Subway") or names an
+    airport or a store."""
+    k, b = norm_name(name) or "", norm_name(brand) if isinstance(brand, str) else None
+    plain = b and not IN_A_STORE.search(name) and (fuzz.ratio(k, b) >= 80 or len(k) <= len(b) + 2 or k.startswith(b))
+    return b if plain else k
+
+
+def number_as(name, other):
+    """name with a number written the way other has it: Three Brothers for 3 BROTHERS PIZZA."""
+    for i, w in enumerate(NUMBERS, 1):
+        for a, b in ((w, str(i)), (str(i), w)):
+            if re.search(rf"\b{b}\b", other, re.I):
+                name = re.sub(rf"\b{a}\b", b, name, flags=re.I)
+    return name
+
+
+def opens_with(a, b):
+    """One name's letters open with the whole of the other's, however they are spaced: Kimbo Chinese Restaurant, KIM BO CHINESE FOOD."""
+    a, b = sorted((a, b), key=len)
+    return len(a) >= 5 and b.startswith(a)
+
+
+def name_fit(name, brand, j, brands=()):
+    """How well a listing names license j, highest first -> (fit, place, plain).
+    fit: 6 the very name on the license, or the first of several; 5 the license's own name (own_name), a chain's plain name within it, or
+    nothing but words of it (Baleen for LA PLAYA BEACH & GOLF RESORT - BALEEN); 4 its first telling word (Ipanema Brazilian Steak House for
+    IPANEMA CHURRASCARIA); 3 its own name misspelled (Ipnema); 2 a chain's name within it; 1 a trade name DBPR's inspectors wrote; 0 only its
+    licensee's name. A chain's name with something added counts as 4 at most (Subway, not "East Port Subway"; brands: the chains of the
+    license's other listings), and one with the airport or store the place is in as 1: it would hide the place (PDQ, not "PDQ (Tampa
+    International Airport)"; Subway, not "Wal-mart Subway").
+    place: of two names on one license the first (DUNKIN DONUTS/BASKIN ROBBINS is a Dunkin'). plain: a chain's name with nothing added."""
+    f = F.loc[j]
+    full = f["name"] if isinstance(f["name"], str) else ""
+    lic_name = re.sub(r"\s+BY\s+[^/]*", " ", full, flags=re.I)   # CEVICHE BARRIO BY ANTOJITOS TO GO is Ceviche Barrio
+    letters, one = lambda s: (norm_name(s) or "").replace(" ", ""), lambda w: w[:-1] if w.endswith("S") else w
+    very = letters(name) and letters(name) in [letters(x) for n in (full, lic_name) for x in license_names(n)[:2]]
+    name = number_as(name, lic_name)
+    k, words, theirs = norm_name(name) or "", _tokens(name), _tokens(lic_name)
+    b = norm_name(brand) if isinstance(brand, str) else next((x for x in sorted(map(norm_name, brands)) if set(x.split()) <= set(k.split())), None)
+    mine, has = [w for w in words if _telling(w)], {one(v) for v in theirs}
+    at = [i for i, v in enumerate(theirs) if any(_near_word(u, v) for u in mine)]
+    chain = bool(b) and set(b.split()) <= set((norm_name(lic_name) or "").split())
+    plain = chain and (k == b or shown_as(name, brand) == b)
+    # one of several names on the license, whole: "98Forty Tapas & Tequila" for TAPAS & TEQUILA BAR/ SMOOTH JAVA
+    part = next((x for x in ({one(w) for w in _tokens(p) if w != "BAR"} for p in license_names(lic_name)[1:])
+                 if len(x) > 1 and x <= {one(w) for w in words}), None)
+    if very:
+        fit, at = 6, []
+    elif plain or mine and all(one(w) in has or w.isdigit() for w in words) or opens_with(letters(name), letters(lic_name)):
+        fit = 5
+    elif own_name(name, lic_name)[0]:
+        fit = 5 if not at or any(one(w) in has for w in mine) else 3
+    elif part:
+        fit, at = 5, [i for i, v in enumerate(theirs) if _telling(v) and one(v) in part]
+    elif next((w for w in theirs if _telling(w)), None) in mine:
+        fit = 4
+    else:
+        fit = 2 if chain else int(any(own_name(name, d)[0] for d in f.dbas or []))
+    if chain and not plain:
+        fit = min(fit, 4)
+    if IN_A_STORE.search(name):
+        fit = min(fit, 1)
+    first = next((i for i, v in enumerate(theirs) if v not in ARTICLES), 0)   # EL MAMBO opens with MAMBO
+    return fit, -max(0, min(at, default=first if fit > 2 else len(theirs)) - first), int(plain)
+
+
+# listings that show the same name on one license fit it alike: the better source then gives the phone, the web site and the map point
+shown, fits, brands_on = [(j, shown_as(n, b)) for j, n, b in zip(o.off, o.name, o.brand_n)], {}, collections.defaultdict(set)
+for j, b in zip(o.off, o.brand_n):
+    if j >= 0 and isinstance(b, str):
+        brands_on[j].add(b)
+for s_, n, b in zip(shown, o.name, o.brand_n):
+    f_ = name_fit(n, b, s_[0], brands_on[s_[0]]) if s_[0] >= 0 else (0, 0, 0)
+    fits[s_] = max(fits.get(s_, f_), f_)
+o["fit"], o["fit_place"], o["fit_plain"] = zip(*[fits[s_] for s_ in shown])
+# Which part of the license's name comes first tells two businesses apart (Dunkin', Baskin-Robbins), not two listings of one: "Singletons Seafood
+# Shack" fits RAY & ANN SINGLETON'S SEAFOOD SHACK as well as a company register's "Ray And Ann Singleton Seafood Restaurant.inc" does.
+_good, _q = o.src.isin(GOOD_SOURCES), o[o.official & (o.fit >= 5)]
+_q = _q[_q.fit == _q.groupby("off").fit.transform("max")]
+for j, g_ in _q[_q.groupby("off").fit_place.transform("nunique") > 1].groupby("off"):
+    first = g_.sort_values(["fit_place", "id"], ascending=[False, True]).iloc[0]
+    if not _good[g_.index[g_.fit_place == first.fit_place]].any():
+        o.loc[[i for i in g_.index[_good[g_.index]] if official.same_business(first.k, o.at[i, "k"])], "fit_place"] = first.fit_place
+o["near"] = [fuzz.ratio(k, norm_name(F["name"].loc[j])) if j >= 0 and k and isinstance(F["name"].loc[j], str) else 0 for k, j in zip(o.k, o.off)]
+o["rank"] = (o.in21 & ~o.official).astype(int) * 4 + o.src.isin(GOOD_SOURCES).astype(int) * 2 + o.confidence.fillna(0)
+o = o.sort_values(["official", "fit", "fit_place", "fit_plain", "rank", "near", "id"], ascending=[False] * 6 + [True]).reset_index(drop=True)
+_all = o[["id", "biz", "name", "k", "brand_n", "fit", "fit_place", "gi", "in21", "lat", "lon", "rank", "src", "web", "dom", "phone",
+          "street", "city", "zip", "cat", "tax"]].copy()   # what a dropped listing can still give, below
+# Two listings that each open with the name of a license of their own are two places, however alike their names and near their points: Locura 305
+# and Locura Marina on Collins Ave, a town's Subways at 690 Glades Rd and 690 Yamato Rd. One name at one address is one place listed twice.
+_card = {r.id: (r.biz if r.fit >= 5 and r.fit_place == 0 else None, r.brand_n if isinstance(r.brand_n, str) else r.k, *street_key(bare_st(r.street)))
+         for r in o[o.official].itertuples()}
+
+
+def two_places(a, b):
+    (ja, ka, na, sa), (jb, kb, nb, sb) = _card.get(a, [None] * 4), _card.get(b, [None] * 4)
+    return ja is not None and jb is not None and ja != jb and (ka != kb or bool(na and nb) and not (na == nb and street_compat(sa, sb)))
+
+
+cell, drop, into = {}, set(), {}   # into: a dropped listing's id -> the id of the listing it gives way to
 for i, r in o.iterrows():
     key = (round(r.lat / 0.001), round(r.lon / 0.0011))
     for dy in (-1, 0, 1):
@@ -346,9 +473,12 @@ for i, r in o.iterrows():
             for j in cell.get((key[0] + dy, key[1] + dx), []):
                 d_ = math.hypot((o.lat.iat[j] - r.lat) * 111000, (o.lon.iat[j] - r.lon) * 99000)
                 same_biz = r.biz == r.biz and r.biz == o.biz.iat[j]
-                if same_biz or (d_ < 80 and (r.k == o.k.iat[j] or (fuzz.token_set_ratio(r.k, o.k.iat[j]) >= 92 and r.st & o.st.iat[j]))) or (
-                        d_ < 150 and isinstance(r.brand_n, str) and r.brand_n == o.brand_n.iat[j]):
-                    drop.add(i); break
+                if same_biz or ((d_ < 80 and (r.k == o.k.iat[j] or (fuzz.token_set_ratio(r.k, o.k.iat[j]) >= 92 and r.st & o.st.iat[j])) or (
+                        d_ < 150 and isinstance(r.brand_n, str) and r.brand_n == o.brand_n.iat[j])) and not two_places(r.id, o.id.iat[j])):
+                    drop.add(i)
+                    if same_biz:
+                        into[r.id] = o.id.iat[j]
+                    break
             if i in drop: break
         if i in drop: break
     if i not in drop:
@@ -356,19 +486,108 @@ for i, r in o.iterrows():
 # two listings on one license far apart (a chain's license matched by name twice): the license keeps the nearer one only
 o = o.drop(index=list(drop)).reset_index(drop=True)
 akey = [(b if isinstance(b, str) else k, n, c) if n and isinstance(c, str) else None for b, k, n, c in zip(o.brand_n, o.k, o.num, o.city)]
-seen, dup = set(), []
-for a in akey:
-    dup.append(a is not None and a in seen)
-    if a is not None:
-        seen.add(a)
+seen, dup = {}, []
+for a, id_, b, s_ in zip(akey, o.id, o.biz, o.street):
+    dup.append(a is not None and a in seen and not two_places(id_, seen[a][0]))
+    if a is not None and seen.setdefault(a, (id_, s_))[0] != id_ and dup[-1] and b == b \
+            and street_compat(*(street_key(bare_st(x))[1] for x in (s_, seen[a][1]))):
+        into[id_] = seen[a][0]
 o = o[~np.array(dup)].reset_index(drop=True)
-lic_seen, dup2 = set(), []
-for b in o.biz:
+lic_seen, dup2 = {}, []
+for b, id_ in zip(o.biz, o.id):
     dup2.append(b == b and b in lic_seen)
-    if b == b:
-        lic_seen.add(b)
+    if b == b and lic_seen.setdefault(b, id_) != id_:
+        into[id_] = lic_seen[b]
 o = o[~np.array(dup2)].reset_index(drop=True)
 print("after merging duplicate listings:", len(o), "(dropped", len(drop) + sum(dup) + sum(dup2), ")")
+# The listing that names a place need not place it on the map: the best-sourced listing of the business does. "Lunch Room" is the name on the
+# license at 4520 N Federal Hwy, Fort Lauderdale, but that listing lies 1.9 km away and "Lunchroom Sandwiches" at the address. When the best
+# one is over 300 m from the license's address and another within 150 m of it, the nearest to the address does. When all are over 1 km from
+# an exact address point and none comes from a good source (Teak on the St. Pete Pier), that point does.
+# Nor need it know the phone, the web site and the kitchen: "Luigi Di Roma" has none, or a link nobody has checked yet, and "Luigi di Roma Italian
+# Ristorante" has them. A phone comes from a listing with the same name or chain, or one that opens with the same word of the license's name
+# ("Williams Submarine", "Williams Sub Shop"); a good source's goes before a company register's (The Donut Hole, Destin). A link needs the same
+# name or chain and no other phone, or to be the same site, or to spell the place's name (eagle-grill.com). A shared phone isn't enough: a
+# Dunkin' and its Baskin-Robbins have one. A listing that only says "restaurant" takes the kind of a better-sourced one with the same name (Neya).
+def alike(a, b):
+    """Two listings on one license under one name. A chain is only like itself: the Chick-fil-A in a delivery kitchen isn't its Hot Chick'n."""
+    if isinstance(a.brand_n, str) or isinstance(b.brand_n, str):
+        return a.brand_n == b.brand_n
+    return own_name(a.name, b.name)[0] or own_name(b.name, a.name)[0] or opens_with(*((norm_name(x.name) or "").replace(" ", "") for x in (a, b)))
+
+
+def spells(dom, names, least):
+    """A web address with one of the names in it, "and" and "&" aside (pepperandsaltbbq.com)."""
+    letters = lambda s: re.sub(r"[^A-Z0-9]|AND", "", s.upper()) if isinstance(s, str) else ""
+    return any(len(letters(n)) >= least and letters(n) in letters(dom) for n in names)
+
+
+def clean_url(u):
+    base_, _, q = u.partition("?")
+    keep_q = [kv for kv in q.split("&") if kv and not re.match(r"(rwg_token|utm_[a-z]+|fbclid|gclid|y_source)=", kv)]
+    return base_ + ("?" + "&".join(keep_q) if keep_q else "")
+
+
+def site_of(u):
+    """A link without what changes nothing: http or https, www., capitals, tracking, a last slash."""
+    return re.sub(r"^https?://(?:www\.)?|/+$", "", clean_url(u).strip().lower()) if isinstance(u, str) else None
+
+
+_geo, _pts, _group, _placed = pd.read_parquet(f"{FL}/lic_geo.parquet").set_index("lic").geo.to_dict(), {r.id: r for r in _all.itertuples()}, {}, 0
+_digits = lambda p: d[-10:] if isinstance(p, str) and len(d := re.sub(r"\D", "", p)) >= 10 else ""   # a cut-off number is no number
+_vague = lambda r: r.cat in ("restaurant", "casual_eatery") and TAX_CUISINE.get(r.tax, "American & Other") == "American & Other"
+o["web_more"], _phones, _kinds = None, 0, 0   # web_more: other links to try, in order, when the listing's own isn't a checked one
+for id_ in sorted(into):
+    k_ = into[id_]
+    while k_ in into:
+        k_ = into[k_]
+    _group.setdefault(k_, []).append(id_)
+for i_, id_, b_ in zip(o.index, o.id, o.biz):
+    g_ = sorted((_pts[x] for x in [id_] + _group.get(id_, [])), key=lambda r: (-r.rank, r.id))
+    to, how = (g_[0].lat, g_[0].lon), _geo.get(F.lic.loc[int(b_)]) if b_ == b_ else None
+    if how not in (None, "census-approx"):
+        at_ = F.lat.loc[int(b_)], F.lon.loc[int(b_)]
+        d_ = [math.hypot((r.lat - at_[0]) * 111000, (r.lon - at_[1]) * 99000) for r in g_]
+        if d_[0] > 300 and min(d_) <= 150:
+            to = next((r.lat, r.lon) for r, x in zip(g_, d_) if x == min(d_))
+        elif min(d_) > 1000 and how in ("ap", "ap-core") and not any(r.src in GOOD_SOURCES for r in g_):
+            to = at_
+    if to != (o.at[i_, "lat"], o.at[i_, "lon"]):
+        o.at[i_, "lat"], o.at[i_, "lon"] = to
+        _placed += 1
+    me, links, others = _pts[id_], [], [r for r in g_ if r.id != id_]
+    same = [r for r in others if alike(me, r)]
+    if not isinstance(me.street, str) and (r := next((r for r in others if isinstance(r.street, str)), None)):
+        o.at[i_, "street"], o.at[i_, "city"], o.at[i_, "zip"] = r.street, r.city, r.zip
+    if _vague(me) and (r := next((r for r in same if r.rank > me.rank and not _vague(r)), None)):
+        o.at[i_, "cat"], o.at[i_, "tax"] = r.cat, r.tax
+        _kinds += 1
+    good = next((r.phone for r in same if _digits(r.phone) and r.src in GOOD_SOURCES), None) if me.src not in GOOD_SOURCES else None
+    if good or not _digits(me.phone):
+        phone_ = good or next((r.phone for r in others if _digits(r.phone) and (r in same or min(me.fit, r.fit) >= 4 and me.fit_place == r.fit_place
+                                                                               and not isinstance(me.brand_n, str))), None)
+        if phone_ and _digits(phone_) != _digits(me.phone):
+            o.at[i_, "phone"] = phone_
+            _phones += 1
+    mine = _digits(o.at[i_, "phone"])
+    for r in others:
+        same_phone = bool(mine) and _digits(r.phone) == mine
+        if isinstance(r.web, str) and r.web and (
+                site_of(r.web) == site_of(me.web) or same_phone and isinstance(r.dom, str) and r.dom == me.dom
+                or alike(me, r) and (same_phone or not mine or not _digits(r.phone))
+                or spells(r.dom, (me.name, norm_name(me.name), norm_name(F["name"].get(b_))), 4 if same_phone else 6)):
+            links.append(r.web)
+    if links:
+        o.at[i_, "web_more"] = "\n".join(links)
+print("placed on the map by another listing of the same business, or by the license's address:", _placed, "| phones from another listing:", _phones, "| kinds:", _kinds,
+      "| with other links to try:", int(o.web_more.notna().sum()))
+if not APP:   # a kept listing without a Google match takes the one of a dropped listing of the same business on the same license
+    _have = set(o.gi.dropna().astype(int))
+    _spare = {b: g for b, g in _all[_all.gi.notna() & _all.biz.notna() & ~_all.id.isin(o.id)].groupby("biz")}
+    for i_ in o.index[o.biz.notna() & o.gi.isna()]:
+        for k_, g_ in zip(*(_spare[o.at[i_, "biz"]][c_] for c_ in ("k", "gi"))) if o.at[i_, "biz"] in _spare else ():
+            if int(g_) not in _have and official.same_business(o.at[i_, "k"], k_):
+                o.at[i_, "gi"] = g_; o.at[i_, "in21"] = True; _have.add(int(g_)); break
 confirmed = ((o.src == "meta") & (o.confidence.fillna(0) >= 0.95)) if APP else o.in21
 o["tier"] = np.where(o.official, "official", np.where(confirmed, "both", "listing"))
 
@@ -427,9 +646,10 @@ A["st"] = A.k.map(lambda k: _stems(k) - GENERIC if k else set())
 A["num"] = A.street.map(lambda a: (re.match(r"\s*(\d+)", a or "") or [None, None])[1])
 A["brand_n"] = [b if isinstance(b, str) else brand_of(k) for b, k in zip(A.brand, A.k)]
 # the same business holding two licenses at one address (seating + non-seating, a hotel's restaurant and its pool bar under one name):
-# one place, the seating license first
+# one place, the seating license first, then the one with the most seats, then the lower license number
 A["pri"] = A.kind_lic.map({"restaurant": 0, "nonseating": 1, "park": 2, "catering": 3})
-A = A.sort_values("pri").reset_index(drop=True)
+A["seats_"] = -A.off.map(F.seats).fillna(0)
+A = A.sort_values(["pri", "seats_", "id"]).reset_index(drop=True)
 A["akey"] = [(k, n, street_key(s)[1]) for k, n, s in zip(A.k, A.num, A.street)]
 A = A[~A.akey.duplicated() | A.num.isna()].reset_index(drop=True)
 
@@ -461,13 +681,13 @@ for ai, r in ([] if APP else A.iterrows()):
                     pairs.append((s + (10 if same_num else 0) - dist / 25, ai, gi))
 A["gi"] = np.nan
 ta, tg = set(), set()
-for sc, ai, gi in sorted(pairs, key=lambda t: -t[0]):
+for sc, ai, gi in sorted(pairs, key=lambda t: (-t[0], A.id.iat[t[1]], t[2])):
     if ai in ta or gi in tg:
         continue
     ta.add(ai); tg.add(gi); A.at[ai, "gi"] = gi
 A["in21"] = A.gi.notna()
 print("license rows added:", len(A), "| matched to Google 2021:", int(A.in21.sum()))
-o = pd.concat([o, A.drop(columns=["akey", "pri"])], ignore_index=True)
+o = pd.concat([o, A.drop(columns=["akey", "pri", "seats_"])], ignore_index=True)
 # a map listing tied to a license whose current business has another name: DBPR's name is the business licensed there now (a listing
 # can be a closed tenant's, "Thai Orchid" on Milano's license at 12620 Beach Blvd). The place takes DBPR's name, and the listing's own
 # website, phone and category go with the old one. When DBPR's name is a holder's (a hotel, a company), the listing's name stays.
@@ -479,7 +699,7 @@ for i_ in o.index[(o.off >= 0) & o.src.ne("official")]:
     nm_ = clean_official(f_["name"], f_.dbas, brand_of(norm_name(f_["name"])))
     if nm_ and not is_legal(nm_) and not LEGALISH.search(nm_.upper()) and not HOLDER.search(nm_.upper()):
         o.at[i_, "name"] = nm_; o.at[i_, "k"] = norm_name(nm_); o.at[i_, "st"] = _stems(norm_name(nm_)) - GENERIC
-        for c_ in ("web", "phone", "tax", "brand", "n_web"):
+        for c_ in ("web", "web_more", "phone", "tax", "brand", "n_web"):
             if c_ in o.columns:
                 o.at[i_, c_] = None
         o.at[i_, "cat"] = "restaurant"; o.at[i_, "via"] = str(o.at[i_, "via"]) + ", DBPR's name"
@@ -490,12 +710,19 @@ print("listings renamed to the business DBPR licenses there now:", _ren)
 _lt = o.off.map(lambda j: F.city.loc[j] if j >= 0 and isinstance(F.city.loc[j], str) and F.city.loc[j] else None)
 o["city"] = _lt.where(_lt.notna(), o.city)
 o["city"] = o.city.map(canon_city)
+# and its license's street, if the listing's ZIP is another town's: "5440 Powerline Rd" is in Fort Lauderdale, Katana Cocina Nikkei in Weston
+_tz, _st = {(town_key(canon_city(c) or c), z[:5]) for c, z in zip(F.city, F.zip) if isinstance(c, str) and c and isinstance(z, str)}, 0
+for i_, j, t_, s_, z_ in zip(o.index, o.off, _lt, o.street, o.zip):
+    if isinstance(t_, str) and isinstance(s_, str) and s_[:1].isdigit() and isinstance(z_, str) and isinstance(F.addr.loc[j], str) \
+            and (town_key(canon_city(t_) or t_), z_[:5]) not in _tz and not street_nums(s_) & street_nums(F.addr.loc[j]):
+        o.at[i_, "street"], o.at[i_, "zip"] = F.addr.loc[j], F.zip.loc[j]; _st += 1
+print("a listing's street in another town, the license's shown:", _st)
 main = o.city.dropna().groupby(o.city.dropna().map(town_key)).agg(lambda x: x.mode().iat[0])
 o["city"] = o.city.map(lambda c: main.get(town_key(c), c) if isinstance(c, str) else c)
 # DBPR's city field is typed by hand: "Kissimee", "Hialiah", "Ponte Vedra Beac", "Hialeah, Fl, Us". A rare spelling (under 5 places) that is
 # close to its zip's usual town, or to any common town, becomes that town.
 tcount = o.city.value_counts()
-common_towns = [t for t, n_ in tcount.items() if n_ >= 5]
+common_towns = sorted(t for t, n_ in tcount.items() if n_ >= 5)
 o["z5"] = o.zip.fillna("").astype(str).str[:5]
 zip_town = o[o.city.isin(common_towns)].groupby("z5").city.agg(lambda x: x.mode().iat[0])
 snapped = 0
@@ -508,7 +735,7 @@ for i_, c_, z_ in zip(o.index, o.city, o.z5):
         o.at[i_, "city"] = zt; snapped += 1; continue
     if cc in ("Bellview", "St. George Island", "Pensacola Beach"):   # real small towns that look like a bigger one's typo
         continue
-    best_t = max(common_towns, key=lambda t: fuzz.ratio(cc.lower(), t.lower()))
+    best_t = max(common_towns, key=lambda t: (fuzz.ratio(cc.lower(), t.lower()), tcount[t]))
     if fuzz.ratio(cc.lower(), best_t.lower()) >= 90:
         o.at[i_, "city"] = best_t; snapped += 1
 print("misspelled towns snapped to the zip's or a common town:", snapped)
@@ -528,7 +755,7 @@ def ov_point(c):
     if _OVP is None:
         import duckdb
         _OVP = duckdb.connect().execute(f"""SELECT name, street, city, lat, lon FROM '{FL}/overture_fl_bbox.parquet'
-                                            WHERE region = 'FL' AND name IS NOT NULL""").df()
+                                            WHERE region = 'FL' AND name IS NOT NULL ORDER BY id""").df()
         _OVP["k"] = _OVP.name.map(norm_name); _OVP["town"] = _OVP.city.map(lambda x: (canon_city(x) or "").lower())
     k, town = norm_name(re.sub(r"\s*\([^)]*\)", "", c["name"])), (canon_city(c.get("city") or "") or "").lower()
     num = street_key(c.get("address") or "")[0]
@@ -590,7 +817,7 @@ for c, grp in o[o.city.notna() & o.county.notna()].groupby("city"):
     if grp.county.nunique() < 2:
         continue
     med = grp.groupby("county")[["lat", "lon"]].median()
-    big = grp.county.value_counts().index[0]
+    big = min(grp.county.unique(), key=lambda n: (-(grp.county == n).sum(), n))
     far = {n for n, m in med.iterrows() if math.hypot((m.lat - med.lat[big]) * 111, (m.lon - med.lon[big]) * 99) > 40}
     if far:
         sel = grp.index[grp.county.isin(far)]
@@ -635,7 +862,7 @@ bdom = {}
 for b, grp in o[o.brand_n.notna()].groupby("brand_n"):
     d = grp.dom.dropna()
     if len(d) >= 3:
-        top, n = collections.Counter(d).most_common(1)[0]
+        top, n = min(collections.Counter(d).items(), key=lambda t: (-t[1], t[0]))
         if n >= 0.5 * len(d):
             bdom[b] = top
 FAMILY = {"Chicken & Wings": "quick", "Burgers": "quick", "Hot Dogs & Sausages": "quick", "Sandwiches & Deli": "cafe", "Pizza": "pizza",
@@ -881,8 +1108,36 @@ brand_store = o.brand_n.isin(["Publix", "Winn-Dixie", "Sedano's", "Walmart", "Ta
                               "MrBeast Burger", "It's Just Wings", "Burger Den", "The Meltdown", "Banda Burrito", "Tenderfix", "Pardon My Cheesesteak"])
 store = kd.str.contains(STORE) | k_.str.contains(r"\b(?:GAS STATION)\b") | brand_store \
     | (o.dom.isin(STORE_DOMS_ALL) & ~plainly_food) | (kd.str.contains(CANDY) & ~kd.str.contains(REALFOOD) & ~busy)
+store &= ~o.name_out.fillna("").str.contains(r"\bcaf[eé]\s*(?:&|and)\s*wine shop\b", case=False, regex=True)   # Il Mercato Cafe & Wine Shop, 63 seats
 venue = kd.str.contains(HARD) | k_.str.contains(HARD) | o.name.fillna("").str.upper().str.contains(r"\(T-?\d|\bGATE [A-Z]?\d|\bCONCOURSE [A-H]\b", regex=True) \
     | (kd.str.contains(SOFT) & ~(busy | plainly_food))
+# "Quinn's at JW Marriott Marco Island" on the license "QUINNS": the hotel or airport after "at" or in brackets says where the place is, not
+# what it is, when neither the words before it nor the license's own name are a hotel's, an airport's or a store's. The same goes for one
+# after the name of a license that calls itself a restaurant (Fontana Italian Biltmore Hotel Miami for FONTANA RESTAURANT; CALUSA RESTAURANT -
+# BAKER'S CAY RESORT KEY LARGO).
+WHERE = re.compile(r"\s+(?:at|@|in)\s+|\s*\(", re.I)
+LODGING = re.compile(r"\b(?:AIRPORT|HOTEL|RESORT|INN|SUITES|MARRIOTT|HILTON|HYATT|SHERATON|WESTIN|RITZ CARLTON|FOUR SEASONS|LOEWS|DOUBLETREE|WYNDHAM|"
+                     r"RADISSON|COURTYARD)\b")
+
+
+def only_where(name, b):
+    own = F["name"].loc[int(b)] if b == b else None
+    if not isinstance(own, str) or not isinstance(name, str):
+        return False
+    first = re.split(r"\s+(?:AT|@|IN|-)\s+|\s*\(", own.upper(), maxsplit=1)[0]
+    if re.search(r"\bRESTAURANTE?\b", first):
+        own = first
+    part = WHERE.split(name, maxsplit=1)
+    if len(part) == 1 and re.search(r"\bRESTAURANTE?\b|" + REALFOOD.pattern, own.upper()):
+        words = name.split()
+        last = max((i for i, w in enumerate(words) if set(_tokens(w)) & set(_tokens(own))), default=len(words))
+        part = [" ".join(words[:last + 1]), " ".join(words[last + 1:])]
+    return len(part) > 1 and bool(LODGING.search(re.sub(r"[^A-Z0-9 ]", " ", part[1].upper()))) \
+        and not any(rx.search(x) for rx in (STORE, HARD, SOFT, CANDY) for x in (norm_name(part[0]) or "HOTEL", norm_name(own) or ""))
+
+
+where = pd.Series([only_where(n, b) for n, b in zip(o.name_out, o.biz)], index=o.index)
+venue &= ~where
 lic_only = o.src.eq("official")
 kind_lic = o.get("kind_lic", pd.Series(None, index=o.index))
 venue |= lic_only & kind_lic.isin(["park", "catering"])
@@ -893,7 +1148,7 @@ LICENSE_ONLY_NONREST = re.compile(r"\b(?:APARTMENTS?|POOLS?|SWIM|AQUATIC|ASSOCIA
                                   r"SUITES|THEATRE|THEATER|CINEMA|BOWL|LANES|STADIUM|ARENA|RESORT|VILLAS?|CONDO|CLUB$|MARINA|SCHOOL|ACADEMY|"
                                   r"CHURCH|HOSPITAL|SENIOR|LIVING|CARE|REHAB|SHIP|AIRLINES?)\b")
 club = kd.str.contains(r"\bCLUB\b") & ~kd.str.contains(r"NIGHT ?CLUB|CLUB HOUSE GRILL|SANDWICH|SUPPER CLUB")
-venue |= lic_only & (kd.str.contains(LICENSE_ONLY_NONREST) | club) & ~busy & ~kd.str.contains(REALFOOD)
+venue |= lic_only & (kd.str.contains(LICENSE_ONLY_NONREST) | club) & ~busy & ~kd.str.contains(REALFOOD) & ~where
 o["venue"] = store | venue | o.legal_hidden
 # Disney and Universal: a restaurant inside a ticketed park or a resort stays (and says so); theme-park carts and kiosks are hidden
 o["legal"] = [F.legal.iat[int(b)] if b == b else None for b in o.biz]
@@ -999,7 +1254,8 @@ ITYPE = sorted(I.itype.dropna().unique().tolist())
 GRP = {"met": 0, "followup": 1, "closed": 2}
 by_key = {k: g for k, g in I.groupby("key")}
 C_ = pd.read_parquet(f"{FL}/closures.parquet")
-clo_by = {k: g.sort_values("date") for k, g in C_.groupby("num")}
+C_ = C_.sort_values(["num", "date", "reason", "reopened", "file"])
+clo_by = {k: g for k, g in C_.groupby("num")}
 # the closure file gives the license number without its type, and catering, seating and other licenses share numbers: a closure
 # belongs to a license only if the name or the house number agrees (LongHorn once showed a caterer's roach closures). Closures filed
 # under 9999999 are matched by house number and town, and the name.
@@ -1014,11 +1270,11 @@ for r in C_[C_.num.eq("9999999")].itertuples():
 def closures_for(f):
     rows = [r for r in (clo_by.get(f.num).itertuples() if clo_by.get(f.num) is not None else [])
             if same_business(r.name, f["name"]) or (_snums(r.addr or "") & _snums(f.addr or ""))]
-    for n_ in _snums(f.addr or ""):
+    for n_ in sorted(_snums(f.addr or "")):
         rows += [r for r in clo_unk.get((n_, (f.city or "").lower()), []) if same_business(r.name, f["name"])]
     return sorted(rows, key=lambda r: r.date)
 R_ = pd.read_parquet(f"{FL}/discipline.parquet")
-fine_by = {k: g.sort_values("order_date") for k, g in R_.groupby("num")}
+fine_by = {k: g for k, g in R_.sort_values(["num", "order_date", "case"]).groupby("num")}
 cols_i = ["in_g", "in_disp", "in_d", "in_t", "in_rd", "in_hp", "in_im", "in_bs", "in_n", "in_eo", "in_hist", "in_cl", "in_fines", "lic_no", "seats"]
 recs = []
 for b in o.biz:
@@ -1065,6 +1321,8 @@ o = o[o.lat.notna()].reset_index(drop=True)
 
 # ---------------------------------------------------------------- the same place twice: same name at the same street address, or
 # (not a chain) the same name in one town within 400 m. The licensed record wins, then a hand-checked one; the kept copy inherits facts.
+# Between two equal copies the earlier row stays (rows are in a fixed order: the best listing first, then license rows by kind, seats and
+# number). When both have a license, the place shows the better one of the two (lic_order), whichever copy stays.
 rank = o.tier.map({"official": 2, "both": 1, "listing": 0}).fillna(0) * 10 + o.hc.astype(int) * 5 + o.get("web", pd.Series(None, index=o.index)).notna().astype(int)
 keyname = o.name_out.map(norm_name)
 keyaddr = ["|".join(k) if all(k := street_key(s_)) else None for s_ in o.street]
@@ -1109,7 +1367,7 @@ for i in o.index[o.hc & ~o.official & ~o.index.isin(drop)]:
     if la == la:
         near = _lic[(abs(_lic.lat - la) < 0.0015) & (abs(_lic.lon - lo) < 0.0016)]
         cands += [j for j in near.index if math.hypot((o.at[j, "lat"] - la) * 111000, (o.at[j, "lon"] - lo) * 99000) <= 150]
-    best_j, best_s = None, -1
+    best_j, best_key = None, None
     for j in dict.fromkeys(cands):
         if j in drop or (o.at[j, "county"] != o.at[i, "county"] and isinstance(o.at[i, "county"], str)):
             continue
@@ -1124,10 +1382,11 @@ for i in o.index[o.hc & ~o.official & ~o.index.isin(drop)]:
         if any(official.same_business(nm, k) for k in keys_):
             # several licensed places at one address can pass (a hotel and its restaurants): the twin is the one whose name is
             # closest. The Surf Club Restaurant belongs on the license "SURF CLUB RESTAURANT", not on "FOUR SEASONS HOTEL AT THE
-            # SURF CLUB", which used to lose only by its place in the list.
+            # SURF CLUB", which used to lose only by its place in the list. Equally close: the better license (lic_order).
             s_ = max(fuzz.ratio(norm_name(nm), norm_name(k)) for k in keys_ if isinstance(k, str))
-            if s_ > best_s:
-                best_j, best_s = j, s_
+            key_ = (-s_, lic_order(nm, o.at[j, "biz"]))
+            if best_key is None or key_ < best_key:
+                best_j, best_key = j, key_
     if best_j is not None:
         j = best_j
         if norm_name(o.at[j, "name_out"]) != norm_name(nm):
@@ -1135,17 +1394,25 @@ for i in o.index[o.hc & ~o.official & ~o.index.isin(drop)]:
         o.at[j, "name_out"] = nm
         drop.add(i); merged.append((j, i)); twins += 1
 print("hand-checked copies merged into their licensed twin:", twins)
+relicensed = 0
 for keep_, lose in merged:
     for col in [c for c in o.columns if c.startswith("t_")] + ["hc", "honored"]:
         if bool(o.at[lose, col]) and not bool(o.at[keep_, col]):
             o.at[keep_, col] = o.at[lose, col]
     for col in ("jbf", "michelin", "green_star", "founded", "founded_note", "cur_tags", "dishes", "rnote", "rsite", "seasonal", "evidence", "web",
-                "phone") + tuple(cols_i):
+                "phone"):
         if col in o.columns and (o.at[keep_, col] is None or (isinstance(o.at[keep_, col], float) and o.at[keep_, col] != o.at[keep_, col])):
             v = o.at[lose, col]
             if v is not None and not (isinstance(v, float) and v != v):
                 o.at[keep_, col] = v
-print("same place twice, merged:", len(drop))
+    # a license goes over whole or not at all: a place shows one license's inspections, closures and fines, never those of a second
+    # license under the first one's number
+    if o.at[lose, "biz"] == o.at[lose, "biz"] and (o.at[keep_, "biz"] != o.at[keep_, "biz"] or lic_order(
+            o.at[keep_, "name_out"], o.at[lose, "biz"]) < lic_order(o.at[keep_, "name_out"], o.at[keep_, "biz"])):
+        for col in cols_i + ["off", "biz", "via", "legal", "mouse"]:
+            o.at[keep_, col] = o.at[lose, col]
+        relicensed += 1
+print("same place twice, merged:", len(drop), "| of those, showing the other copy's license because it fits better:", relicensed)
 o = o.drop(index=list(drop)).reset_index(drop=True)
 webs = o.get("web", pd.Series("", index=o.index)).fillna("").astype(str) + " " + o.rsite.fillna("").astype(str)
 adult = o.name_out.str.contains(r"gentlem[ae]n'?s club|exotic dancer|strip club|adult entertainment|showclub|cabaret|^scores\b|tootsie'?s cabaret|^tootsies$|"
@@ -1191,7 +1458,7 @@ for i_ in o.index[o.biz.notna() & o.src.ne("official") & ~o.hc]:
     _late.append((o.at[i_, "name_out"], nm_))
     o.at[i_, "name_out"] = tidy(nice(nm_) if nm_.isupper() else nm_, None)
     o.at[i_, "aka"] = None
-    for c_ in ("web", "phone", "rsite"):
+    for c_ in ("web", "web_more", "phone", "rsite"):
         if c_ in o.columns:
             o.at[i_, c_] = None
     o.at[i_, "cuisine"] = pick_cuisine(None, norm_name(nm_), "", nm_)
@@ -1247,12 +1514,6 @@ def r(x, n=0):
     if x is None or (isinstance(x, float) and x != x):
         return None
     return int(round(float(x))) if n == 0 else round(float(x), n)
-
-
-def clean_url(u):
-    base_, _, q = u.partition("?")
-    keep_q = [kv for kv in q.split("&") if kv and not re.match(r"(rwg_token|utm_[a-z]+|fbclid|gclid|y_source)=", kv)]
-    return base_ + ("?" + "&".join(keep_q) if keep_q else "")
 
 
 COUNTIES = sorted(o.county.dropna().unique().tolist())
@@ -1328,7 +1589,8 @@ if APP:
             if isinstance(x[col], str) and x[col]: p[k] = x[col]
         # a hand-checked place links only the site its research found, never a listing's
         web = x.rsite if isinstance(x.rsite, str) else (x.web if isinstance(x.get("web"), str) and not x.hc else None)
-        if web:
+        more = x.web_more.split("\n") if isinstance(x.web_more, str) and not isinstance(x.rsite, str) and not x.hc else []
+        for web in ([web] if web else []) + more:
             w_ = clean_url(web)
             # what the link checker needs to tell this place's own page from a namesake's: the name, and where the place is
             c_ = link_cands.setdefault(w_, {"name": x.brand_n if isinstance(x.brand_n, str) else x.name_out, "chain": isinstance(x.brand_n, str),
@@ -1340,6 +1602,7 @@ if APP:
             # news/directory/spam/parked page); unchecked ones wait
             if LINKS is not None and LINKS.get(w_, {}).get("ok"):
                 dt_["w"] = LINKS[w_].get("ship") or w_
+                break
             else:
                 link_drops[(LINKS or {}).get(w_, {}).get("why", "not checked yet")] += 1
         if isinstance(x.get("phone"), str) and x.phone: dt_["ph"] = x.phone

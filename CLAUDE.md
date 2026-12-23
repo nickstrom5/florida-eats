@@ -65,12 +65,19 @@ from Google Fonts. The eatsranked.com hub card keeps the hub's shared design (co
   "Routine - Food" too). Closures join a license only when the name or house number agrees (the closure file has no license type).
 - A map listing tied to a license whose current business has another name takes DBPR's name (the listing can be a closed tenant's);
   a hotel's or company's license keeps the restaurant's own name.
+- Picks never depend on row order (2026-12-22). Among licenses that match a listing about equally, `listings_util.best_license` decides:
+  its own name is the listing's, current, not another business, not a back room, most of the listing's telling words; then nearest, seated,
+  most seats, lowest number. If several tie and none has the listing's name, the listing takes none. The name comes from the listing that
+  fits the license best; phone, website, category and map point can come from a better-sourced listing of the same name. After a change
+  here, rebuild a copy with its input rows shuffled: every output file must be byte for byte the same. Then read the new pairings too, not
+  only the switched ones (a food word alone matched "Boston Bagel Cafe" to Bagels & Co across the road).
 - Adult clubs: `data/research/adult_venues.json` (license numbers or name and address, each with its reason) plus Overture's
   `adult_entertainment_venue` category by name within 40 m; a unit test guards the license numbers. Most hold plain trade names.
   The list stays private (`/data/` is git-ignored; never commit it). `florida.py` stops at its start if it is missing or empty
   (`common.adult_venues`). Look a venue up before adding it; a name alone is not proof.
 - Kitchens that aren't open to the public (a nonprofit's, QA 2026-12-21) are hidden with the non-restaurants by license number
-  from `data/research/not_public.json`, private like the club list.
+  from `data/research/not_public.json`, private like the club list. When a rebuild gives more licenses their own names, look for back
+  rooms among the newly shown places (banquet, prep and employee kitchens) and add them.
 - Research sources: `pipeline/check_sources.py` robots-checks every cited host (cache `data/research/source_hosts.json`); the
   pipeline never uses a blocked-host source, and a guide entry with no source we may use waits (Punta Cana, 2026-10-09).
 - Places the research finds closed go in `data/research/app/closed_*.json` with a source; they're matched by name, never by address alone

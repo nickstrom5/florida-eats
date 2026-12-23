@@ -66,8 +66,11 @@ def load_licenses():
     L["zip"] = L.zip9.str[:5]
     L["seats"] = pd.to_numeric(L.seats, errors="coerce").fillna(0).astype(int)
     L["active"] = L.status.eq("20")
-    L = L.drop_duplicates(["lic"], keep="first")
-    return L
+    # A few numbers are listed twice: reissued to a new owner, with the old owner's delinquent row still in the file (10 of 12 on 22 Dec 2026).
+    # The current row counts, then the later expiry date, then the name. It was the first row, so Twisted Lobster, Cape Coral, read as closed.
+    L["exp_"] = pd.to_datetime(L.expires, errors="coerce", format="%m/%d/%Y")
+    L = L.sort_values(["lic", "active", "exp_", "bname"], ascending=[True, False, False, True])
+    return L.drop_duplicates(["lic"], keep="first").drop(columns="exp_").reset_index(drop=True)
 
 
 # the yearly workbooks before FY 2025-26 use database column names

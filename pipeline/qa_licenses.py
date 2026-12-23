@@ -33,6 +33,7 @@ OK = {
     "cf4bea7c2834",   # Lighthouse Ice Cream & Snacks / LIGHTHOUSE ICE CREAM AND TREATS: one shop, the listing gives the plaza's number
     "55239aad9cf1",   # O.E.C Japanese Express / OEC HIBACHI SUSHI: one restaurant (OEC), two descriptions
     "1168469f7fb8",   # 2000 Cafe / 2000 CAFE: the same name (all digits but "cafe", so the word test can't see it)
+    "bb621e0fd79c",   # 360 Cafe / 360 CAFE: likewise
 }
 
 sus, same_addr, n = [], [], 0
@@ -66,4 +67,15 @@ for p in D["places"]:
 print(f"places with a license: {n} | name and address both disagree: {len(sus)} | same address, another business's name: {len(same_addr)}")
 for x in sus[:60] + same_addr[:60]:
     print("  ", x)
-sys.exit(1 if sus or same_addr else 0)
+
+# the latest routine inspection is the place's own: never after its latest visit, and among its visits when they are all listed. Until
+# 2026-12-22 florida.py's merge of a place listed twice could give it the other license's routine date and counts.
+mixed = []
+for p in D["places"]:
+    v = (DET.get(p["id"]) or {}).get("in") or {}
+    if v.get("rd") and (v["rd"] > p["in"][1] or (v["n"] <= len(v["h"]) and v["rd"] not in {h[0] for h in v["h"]})):
+        mixed.append((p["id"], p["n"], DET[p["id"]].get("lic"), "routine", v["rd"], "latest visit", p["in"][1]))
+print(f"places with another license's routine counts: {len(mixed)}")
+for x in mixed[:60]:
+    print("  ", x)
+sys.exit(1 if sus or same_addr or mixed else 0)

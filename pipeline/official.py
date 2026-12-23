@@ -120,13 +120,21 @@ def fetched_day():
         return datetime.date.today()
 
 
+# "N/A" or "NOT LISTED" typed into the Business Name (six licenses in December 2026) isn't a name: such a license is one without a name.
+# Shown as they were, three places were called "N/A", and two of them at 1115 NE 9th Ave, Fort Lauderdale were merged into one place for
+# sharing it. "TO BE DETERMINED" stays a name: To Be Determined, 2240 SW 32nd Ave, Miami, is a restaurant (a Michelin Bib Gourmand).
+NO_NAME = re.compile(r"^\W*(?:N\s*/\s*A|NONE|NOT APPLICABLE|NOT LISTED|UNKNOWN|TBD)\W*$", re.I)
+
+
 def load(with_inactive=True):
     L = pd.read_parquet(f"{FL}/licenses.parquet")
     fetched = fetched_day()
-    L = L[L["rank"].isin(list(KIND)) & L.status.isin(["20", "45"] if with_inactive else ["20"])].copy()
+    # in license order, whatever order DBPR's files list them in: no choice between two licenses may hang on a row's place in a file
+    L = L[L["rank"].isin(list(KIND)) & L.status.isin(["20", "45"] if with_inactive else ["20"])].sort_values("lic")
+    L["bname"] = L.bname.where(~L.bname.fillna("").str.match(NO_NAME), "")
     geo = pd.read_parquet(f"{FL}/lic_geo.parquet") if os.path.exists(f"{FL}/lic_geo.parquet") else pd.DataFrame(columns=["lic", "lat", "lon", "geo"])
     L = L.merge(geo, on="lic", how="left")
-    I = pd.read_parquet(f"{FL}/inspections.parquet", columns=["ltype", "num", "dba", "date", "insp_no", "visit"]) \
+    I = pd.read_parquet(f"{FL}/inspections.parquet", columns=["ltype", "num", "dba", "date", "insp_no", "visit", "itype"]) \
         if os.path.exists(f"{FL}/inspections.parquet") else None
     dbas = {}
     if I is not None:
@@ -136,7 +144,13 @@ def load(with_inactive=True):
         cur = {(r.ltype, r.num): r.bname for r in L.itertuples()}
         for (lt, n), g in I.groupby(["ltype", "num"]):
             if (lt, n) in cur:
-                dbas[(lt, n)] = list(dict.fromkeys(current_era(g, cur[(lt, n)]).dba.dropna()))
+                now = cur[(lt, n)]
+                if not now:
+                    # no Business Name: the name its inspectors wrote last, since the last licensing inspection. That one opens a new
+                    # business: the kitchens at 1115 NE 9th Ave change hands every year, and Bang Kok Gai left K126 two tenants ago
+                    g = g.iloc[max(np.flatnonzero(g.itype.fillna("").str.contains("Licensing")), default=0):]
+                    now = next((d for d in reversed(g.dba.dropna().tolist()) if d.strip() and not NO_NAME.match(d)), None)
+                dbas[(lt, n)] = [d for d in dict.fromkeys(current_era(g, now).dba.dropna()) if d.strip() and not NO_NAME.match(d)] if now else []
     rows = []
     for r in L.itertuples():
         other = dbas.get((r.ltype, r.num), [])

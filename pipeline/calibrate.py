@@ -68,19 +68,23 @@ def groups(L, app=False):
 
 # match county by county (a street address like "100 Main St" exists in dozens of towns)
 L = o[base & o.county.notna()].reset_index(drop=True)
-L["hit"] = False; L["hit_cur"] = False; L["off"] = -1
+L["hit"] = False; L["hit_cur"] = False; L["off"] = -1; L["tied"] = False
 for cty, sel in L.groupby("county").groups.items():
     R = F[F.county == cty]
     if not len(R):
         continue
-    m = official_match(L.loc[sel].reset_index(drop=True), R.reset_index(drop=True))
+    m, tied = official_match(L.loc[sel].reset_index(drop=True), R.reset_index(drop=True))
     for i, j in m.items():
         L.at[sel[i], "off"] = R.index[j]
+    for i in tied:   # several licenses at its address, and nothing says which is its own (listings_util.best_license)
+        L.at[sel[i], "tied"] = True
+print("listings left without a license because several tie and none carries their name:", int(L.tied.sum()))
 L["hit"] = L.off >= 0
 L["hit_cur"] = L.hit & L.off.map(lambda j: bool(F.active.iat[j]) if j >= 0 else False)
 L["kind"] = np.where(L.cat.isin(CAFE), "cafe-type", "restaurant/bar")
-o = o.drop(columns=["off"], errors="ignore").merge(L[["id", "off"]], on="id", how="left")   # a re-run replaces the last run's matches
+o = o.drop(columns=["off", "tied"], errors="ignore").merge(L[["id", "off", "tied"]], on="id", how="left")   # a re-run replaces the last run's matches
 o["off"] = o.off.fillna(-1).astype(int)
+o["tied"] = o.tied.eq(True)
 o.to_pickle(f"{FL}/stage1.pkl")
 
 res, app = {}, {}
